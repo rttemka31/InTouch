@@ -1,0 +1,202 @@
+// Общие помощники: хранилище, форматирование, уведомления, звук.
+
+const PREFIX = 'sv.';
+
+export function load(key, def) {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    if (raw != null) return JSON.parse(raw);
+  } catch (e) { /* хранилище недоступно — работаем с значением по умолчанию */ }
+  return JSON.parse(JSON.stringify(def));
+}
+
+export function save(key, val) {
+  try { localStorage.setItem(PREFIX + key, JSON.stringify(val)); } catch (e) { /* нет места или запрещено */ }
+}
+
+export function remove(key) {
+  try { localStorage.removeItem(PREFIX + key); } catch (e) { /* ignore */ }
+}
+
+export function allData() {
+  const out = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PREFIX)) out[k.slice(PREFIX.length)] = JSON.parse(localStorage.getItem(k));
+    }
+  } catch (e) { /* ignore */ }
+  return out;
+}
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+export function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// ---------- время ----------
+const pad = n => String(n).padStart(2, '0');
+
+export function fmtClock(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return (h ? h + ':' : '') + pad(m) + ':' + pad(s);
+}
+
+export function fmtDur(ms) {
+  const t = Math.max(0, Math.round(ms / 1000));
+  if (t < 60) return t + ' с';
+  const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60);
+  if (d) return d + ' д ' + h + ' ч';
+  if (h) return h + ' ч' + (m ? ' ' + m + ' мин' : '');
+  return m + ' мин';
+}
+
+export const fmtTime = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+export const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+
+export function dayStart(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+
+export function fmtDay(ts) {
+  const today = dayStart(Date.now());
+  const d0 = dayStart(ts);
+  if (d0 === today) return 'сегодня';
+  if (d0 === today - 864e5) return 'вчера';
+  if (d0 === today + 864e5) return 'завтра';
+  const d = new Date(ts);
+  return d.getDate() + ' ' + MONTHS[d.getMonth()];
+}
+
+export const fmtDayTime = ts => fmtDay(ts) + ', ' + fmtTime(ts);
+
+// ---------- числа ----------
+const SUFFIX = ['', ' тыс', ' млн', ' млрд', ' трлн', ' квдр', ' квнт'];
+
+export function fmtNum(n, digits = 1) {
+  if (!isFinite(n)) return '∞';
+  const a = Math.abs(n);
+  if (a < 1000) {
+    if (a < 10 && a % 1) return n.toFixed(digits).replace('.', ',');
+    return String(Math.floor(n));
+  }
+  let i = 0;
+  let v = n;
+  while (Math.abs(v) >= 1000 && i < SUFFIX.length - 1) { v /= 1000; i++; }
+  return (Math.abs(v) < 100 ? v.toFixed(digits) : Math.floor(v).toString()).replace('.', ',').replace(/,0$/, '') + SUFFIX[i];
+}
+
+const EUNITS = ['Вт·ч', 'кВт·ч', 'МВт·ч', 'ГВт·ч', 'ТВт·ч', 'ПВт·ч'];
+export function fmtWh(n) {
+  let i = 0;
+  let v = n;
+  while (Math.abs(v) >= 1000 && i < EUNITS.length - 1) { v /= 1000; i++; }
+  const str = Math.abs(v) < 10 && i > 0 ? v.toFixed(2) : Math.abs(v) < 100 && (i > 0 || v % 1) ? v.toFixed(1) : Math.floor(v).toString();
+  return str.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',') + ' ' + EUNITS[i];
+}
+
+export const fmtSpeed = v => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
+
+// ---------- события между модулями ----------
+export const bus = new EventTarget();
+export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
+export const on = (name, fn) => bus.addEventListener(name, e => fn(e.detail));
+
+// ---------- настройки ----------
+export const settings = load('settings', {
+  theme: 'auto', sound: true, vibro: true, notif: false,
+  netInterval: 10, vMin: 190, vMax: 250, remindMin: 30,
+});
+export function saveSettings() { save('settings', settings); emit('settings'); }
+
+// ---------- всплывающие подсказки ----------
+let toastTimer;
+export function toast(msg, ms = 3000) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// ---------- звук ----------
+let actx;
+export function unlockAudio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch (e) { /* без звука */ }
+}
+
+export function beep(kind = 'info') {
+  if (!settings.sound || !actx) return;
+  const tones = { up: [523, 659, 784], down: [784, 523, 330], info: [660, 880], click: [220] };
+  const seq = tones[kind] || tones.info;
+  const t0 = actx.currentTime;
+  seq.forEach((f, i) => {
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = kind === 'click' ? 'triangle' : 'sine';
+    o.frequency.value = f;
+    const st = t0 + i * (kind === 'click' ? 0 : 0.16);
+    const len = kind === 'click' ? 0.05 : 0.15;
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.exponentialRampToValueAtTime(kind === 'click' ? 0.05 : 0.25, st + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + len);
+    o.connect(g).connect(actx.destination);
+    o.start(st);
+    o.stop(st + len + 0.02);
+  });
+}
+
+export function vibrate(pattern) {
+  if (settings.vibro && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) { /* ignore */ } }
+}
+
+// ---------- системные уведомления ----------
+export function canNotify() {
+  return 'Notification' in window && 'serviceWorker' in navigator;
+}
+
+export async function askNotify() {
+  if (!canNotify()) { toast('Этот браузер не поддерживает уведомления'); return false; }
+  const res = await Notification.requestPermission();
+  settings.notif = res === 'granted';
+  saveSettings();
+  if (!settings.notif) toast('Уведомления не разрешены. Включи их в настройках Chrome для этого сайта.', 5000);
+  return settings.notif;
+}
+
+// Звук + вибрация + системное уведомление (если разрешено).
+export async function alertUser(title, body, { tag = 'sv', sound = 'info', vib = [200, 100, 200] } = {}) {
+  beep(sound);
+  vibrate(vib);
+  if (settings.notif && canNotify() && Notification.permission === 'granted') {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, {
+        body, tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', vibrate: vib,
+      });
+      return;
+    } catch (e) { /* упадём на всплывашку */ }
+  }
+  toast(title + (body ? ' — ' + body : ''), 6000);
+}
+
+// ---------- «последний раз приложение работало» ----------
+// Нужно, чтобы понять, что событие случилось, пока телефон спал.
+export function lastSeen() { return load('lastSeen', Date.now()); }
+export function touchSeen() { save('lastSeen', Date.now()); }
+
+// Время последней работы приложения до этого запуска.
+export const prevSeen = load('lastSeen', null);
+
+export function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}

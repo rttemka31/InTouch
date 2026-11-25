@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Свет и Сеть</title>
+<meta name="description" content="Слежу за интернетом и светом, напоминаю про отключения, а пока света нет — играем в генератор.">
+<meta name="theme-color" content="#11141a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">⚡</span>Свет и Сеть</div>
+  <div class="pills">
+    <button class="pill" id="pillNet" data-go="net"><i class="dot"></i><span>Сеть…</span></button>
+    <button class="pill" id="pillPower" data-go="power"><i class="dot"></i><span>Свет…</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- ================= СЕТЬ ================= -->
+  <section class="tab active" id="tab-net" aria-label="Интернет">
+    <div class="card hero" id="netHero">
+      <div class="hero-row">
+        <div class="big-dot" id="netDot"></div>
+        <div>
+          <div class="hero-title" id="netTitle">Проверяю…</div>
+          <div class="hero-sub" id="netSub">&nbsp;</div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-v" id="netPing">—</div><div class="kpi-l">пинг, мс</div></div>
+        <div class="kpi"><div class="kpi-v" id="netAvg">—</div><div class="kpi-l">средний</div></div>
+        <div class="kpi"><div class="kpi-v" id="netType">—</div><div class="kpi-l" id="netTypeL">связь</div></div>
+      </div>
+      <div class="quality" id="netQuality"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Пинг</h2><button class="btn small ghost" id="netCheckNow">Проверить сейчас</button></div>
+      <canvas class="chart" id="pingChart" aria-label="График пинга"></canvas>
+      <p class="hint">Красные полосы — моменты, когда интернета не было.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Скорость</h2></div>
+      <div class="speed">
+        <div class="speed-v"><span id="spDown">—</span><small>Мбит/с ↓</small></div>
+        <div class="speed-v"><span id="spUp">—</span><small>Мбит/с ↑</small></div>
+      </div>
+      <button class="btn wide" id="spStart">Запустить тест скорости</button>
+      <p class="hint" id="spHint">Тест скачивает до 15 МБ и отправляет 3 МБ. На мобильном интернете это расходует трафик.</p>
+      <ul class="list compact" id="spHistory"></ul>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Пропадания интернета</h2></div>
+      <div class="stats" id="netStats"></div>
+      <ul class="list" id="netLog"></ul>
+    </div>
+  </section>
+
+  <!-- ================= СВЕТ ================= -->
+  <section class="tab" id="tab-power" aria-label="Свет и напряжение">
+    <div class="card hero" id="powHero">
+      <div class="hero-row">
+        <div class="big-icon" id="powIcon">💡</div>
+        <div>
+          <div class="hero-title" id="powTitle">Проверяю зарядку…</div>
+          <div class="hero-sub" id="powSub">&nbsp;</div>
+        </div>
+      </div>
+      <div class="timer" id="powTimer" hidden></div>
+      <div class="btn-row" id="powActions"></div>
+      <div class="battery" id="powBattery"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Как это работает</h2></div>
+      <p class="hint">Поставь телефон на зарядку от розетки и оставь приложение открытым. Зарядка остановилась — значит, свет пропал. Пошла снова — свет дали.</p>
+      <div class="btn-row">
+        <button class="btn" id="monitorBtn">🌙 Режим монитора</button>
+      </div>
+      <p class="hint">Режим монитора не даёт экрану погаснуть и показывает тёмный экран с часами, так время отключений записывается точно. Когда приложение свёрнуто, Android его усыпляет, и время записывается примерно.</p>
+      <details class="manual">
+        <summary>Отметить вручную</summary>
+        <div class="btn-row">
+          <button class="btn ghost" id="manOff">🕯️ Свет пропал</button>
+          <button class="btn ghost" id="manOn">💡 Свет дали</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Без света за 7 дней</h2></div>
+      <div class="stats" id="powStats"></div>
+      <div class="bars" id="powBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Журнал отключений</h2></div>
+      <ul class="list" id="powLog"></ul>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Напряжение в сети</h2></div>
+      <p class="hint">Телефон не умеет мерить вольты. Записывай показания с реле напряжения, стабилизатора или мультиметра, и я построю график.</p>
+      <form class="inline-form" id="voltForm" autocomplete="off">
+        <input type="number" inputmode="decimal" step="0.1" min="0" max="400" id="voltInput" placeholder="Например, 221" aria-label="Напряжение, вольт">
+        <span class="unit">В</span>
+        <button class="btn" type="submit">Записать</button>
+      </form>
+      <div class="volt-now" id="voltNow"></div>
+      <canvas class="chart" id="voltChart" aria-label="График напряжения"></canvas>
+      <div class="stats" id="voltStats"></div>
+      <ul class="list compact" id="voltLog"></ul>
+    </div>
+  </section>
+
+  <!-- ================= ГРАФИК ================= -->
+  <section class="tab" id="tab-plan" aria-label="График отключений">
+    <div class="card hero" id="planHero">
+      <div class="hero-title" id="planTitle">График пуст</div>
+      <div class="hero-sub" id="planSub">Добавь время отключений, и я заранее напомню зарядить всё.</div>
+      <div class="timeline-wrap">
+        <div class="tl-label">Сегодня</div>
+        <div class="timeline" id="tlToday"></div>
+        <div class="tl-label">Завтра</div>
+        <div class="timeline" id="tlTomorrow"></div>
+        <div class="tl-scale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Добавить отключение</h2></div>
+      <form id="schedForm" class="sched-form" autocomplete="off">
+        <div class="seg" id="schedMode" role="radiogroup">
+          <button type="button" data-mode="daily" class="on">Каждый день</button>
+          <button type="button" data-mode="week">По дням</button>
+          <button type="button" data-mode="date">Дата</button>
+        </div>
+        <div class="chips" id="schedDays" hidden></div>
+        <input type="date" id="schedDate" hidden aria-label="Дата">
+        <div class="time-row">
+          <label>с <input type="time" id="schedFrom" value="08:00" required></label>
+          <label>до <input type="time" id="schedTo" value="12:00" required></label>
+        </div>
+        <button class="btn wide" type="submit">Добавить в график</button>
+      </form>
+      <ul class="list" id="schedList"></ul>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Напоминания</h2></div>
+      <label class="row-field">Напоминать за
+        <select id="remindSel">
+          <option value="15">15 мин</option>
+          <option value="30">30 мин</option>
+          <option value="60">1 час</option>
+          <option value="120">2 часа</option>
+        </select>
+      </label>
+      <button class="btn ghost wide" id="notifBtn">🔔 Разрешить уведомления</button>
+      <p class="hint">Напоминания приходят, пока приложение открыто или свёрнуто недавно. Если Android совсем усыпил Chrome, напоминание придёт, когда откроешь приложение.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Чек-лист перед отключением</h2><span class="badge" id="checkCount"></span></div>
+      <ul class="checklist" id="checkList"></ul>
+      <form class="inline-form" id="checkForm" autocomplete="off">
+        <input type="text" id="checkInput" placeholder="Свой пункт…" maxlength="80" aria-label="Новый пункт">
+        <button class="btn" type="submit">＋</button>
+      </form>
+      <button class="btn ghost small" id="checkReset">Снять все отметки</button>
+    </div>
+  </section>
+
+  <!-- ================= ИГРА ================= -->
+  <section class="tab" id="tab-game" aria-label="Игра Генератор">
+    <div class="scene-wrap">
+      <canvas id="scene" aria-label="Город ночью"></canvas>
+      <div class="scene-title" id="stageTitle"></div>
+      <div class="stage-bar"><i id="stageBar"></i></div>
+    </div>
+
+    <div class="res">
+      <div class="res-item"><span class="res-i">⛽</span><b id="gFuel">0</b><small id="gFuelRate">л</small></div>
+      <div class="res-item"><span class="res-i">⚡</span><b id="gEnergy">0</b><small id="gEnergyCap"></small></div>
+      <div class="res-item"><span class="res-i">💰</span><b id="gCoins">0</b><small id="gCoinsRate"></small></div>
+    </div>
+    <div class="cap-bar"><i id="gCapBar"></i></div>
+
+    <button class="tap" id="gTap">
+      <span class="tap-i">⛽</span>
+      <span class="tap-t">Качать топливо</span>
+      <span class="tap-s" id="gTapAmt">+1 л</span>
+    </button>
+    <div class="gen-line" id="gGenLine"></div>
+
+    <div class="seg game-seg" id="gSeg" role="tablist">
+      <button data-g="light" class="on">💡 Свет</button>
+      <button data-g="fuel">⛽ Топливо</button>
+      <button data-g="gen">⚙️ Генератор</button>
+      <button data-g="bank">🔋 Заряд</button>
+    </div>
+    <ul class="shop" id="gShop"></ul>
+
+    <div class="card game-foot">
+      <div class="stats" id="gStats"></div>
+      <button class="btn ghost small" id="gReset">Начать игру заново</button>
+    </div>
+  </section>
+
+  <!-- ================= ЕЩЁ ================= -->
+  <section class="tab" id="tab-more" aria-label="Настройки">
+    <div class="card" id="installCard" hidden>
+      <div class="card-h"><h2>Установить на телефон</h2></div>
+      <p class="hint">Иконка появится на главном экране, а приложение будет работать без интернета.</p>
+      <button class="btn wide" id="installBtn">📲 Установить</button>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Оформление</h2></div>
+      <div class="seg" id="themeSeg">
+        <button data-theme="auto">Авто</button>
+        <button data-theme="light">Светлая</button>
+        <button data-theme="dark">Тёмная</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Сигналы</h2></div>
+      <label class="switch"><input type="checkbox" id="optSound"><span>Звук при смене состояния</span></label>
+      <label class="switch"><input type="checkbox" id="optVibro"><span>Вибрация</span></label>
+      <label class="switch"><input type="checkbox" id="optNotif"><span>Системные уведомления</span></label>
+      <button class="btn ghost small" id="testAlert">Проверить сигнал</button>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Проверка интернета</h2></div>
+      <label class="row-field">Проверять каждые
+        <select id="optInterval">
+          <option value="5">5 секунд</option>
+          <option value="10">10 секунд</option>
+          <option value="30">30 секунд</option>
+          <option value="60">1 минуту</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Норма напряжения</h2></div>
+      <div class="time-row">
+        <label>от <input type="number" inputmode="numeric" id="optVMin" min="100" max="240"> В</label>
+        <label>до <input type="number" inputmode="numeric" id="optVMax" min="200" max="300"> В</label>
+      </div>
+      <p class="hint">Если записанное значение выходит за эти границы, я предупрежу. Норма для бытовой сети 230 В ± 10% — это примерно 207–253 В.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Данные</h2></div>
+      <p class="hint">Всё хранится только в этом телефоне, в браузере. Если очистить данные Chrome, журнал и игра пропадут, поэтому иногда делай копию.</p>
+      <div class="btn-row">
+        <button class="btn ghost" id="exportBtn">💾 Сохранить копию</button>
+        <label class="btn ghost file-btn">📂 Загрузить копию<input type="file" id="importFile" accept="application/json,.json"></label>
+      </div>
+      <div class="btn-row">
+        <button class="btn danger small" id="clearLogs">Очистить журналы</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Что умеет и что нет</h2></div>
+      <ul class="facts">
+        <li><b>✅ Интернет:</b> есть или нет, пинг, скорость, журнал пропаданий.</li>
+        <li><b>✅ Свет:</b> по зарядке телефона, если он стоит в розетке.</li>
+        <li><b>⚠️ Напряжение:</b> только ручные записи. Датчика вольт в телефоне нет.</li>
+        <li><b>⚠️ В фоне:</b> Android усыпляет свёрнутые сайты, поэтому для точного учёта держи приложение открытым в режиме монитора.</li>
+        <li><b>❌ Уровень сигнала</b> Wi-Fi и мобильной сети браузеру недоступен.</li>
+      </ul>
+      <p class="hint" id="version"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Разделы">
+  <button data-tab="net" class="on"><span>📶</span>Сеть</button>
+  <button data-tab="power"><span>💡</span>Свет</button>
+  <button data-tab="plan"><span>🗓️</span>График</button>
+  <button data-tab="game"><span>🎮</span>Игра</button>
+  <button data-tab="more"><span>⚙️</span>Ещё</button>
+</nav>
+
+<div class="monitor" id="monitor" hidden>
+  <div class="mon-box" id="monBox">
+    <div class="mon-clock" id="monClock">00:00</div>
+    <div class="mon-state" id="monState"></div>
+    <div class="mon-net" id="monNet"></div>
+    <div class="mon-hint">Нажми дважды, чтобы выйти</div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
