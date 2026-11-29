@@ -56,6 +56,16 @@ export function fmtDur(ms) {
   return m + ' мин';
 }
 
+// Коротко для плиток статистики: «11ч 59м».
+export function fmtDurShort(ms) {
+  const t = Math.max(0, Math.round(ms / 1000));
+  if (t < 60) return t + ' с';
+  const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60);
+  if (d) return d + 'д ' + h + 'ч';
+  if (h) return h + 'ч ' + m + 'м';
+  return m + ' мин';
+}
+
 export const fmtTime = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -108,10 +118,11 @@ export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { 
 export const on = (name, fn) => bus.addEventListener(name, e => fn(e.detail));
 
 // ---------- настройки ----------
-export const settings = load('settings', {
+export const settings = Object.assign({
   theme: 'auto', sound: true, vibro: true, notif: false,
   netInterval: 10, vMin: 190, vMax: 250, remindMin: 30,
-});
+  autoSpeed: 0, slowAlert: true, checkAuto: true,
+}, load('settings', {}));
 export function saveSettings() { save('settings', settings); emit('settings'); }
 
 // ---------- всплывающие подсказки ----------

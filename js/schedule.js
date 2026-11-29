@@ -121,6 +121,11 @@ function renderDays() {
   $('#schedDays').innerHTML = order.map(d => `<button type="button" class="chip ${pickedDays.has(d) ? 'on' : ''}" data-day="${d}">${WEEKDAYS[d]}</button>`).join('');
 }
 
+function showForm(on) {
+  $('#schedForm').hidden = !on;
+  $('#schedAddBtn').hidden = on;
+}
+
 function setMode(m) {
   mode = m;
   $$('#schedMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
@@ -145,6 +150,7 @@ function addEntry(e) {
   }
   entries.push(en);
   save('sched', entries);
+  showForm(false);
   renderList();
   render();
   const d = describe(en);
@@ -168,6 +174,14 @@ function checkReminders() {
       );
     }
   }
+  // отключение по графику закончилось — сбрасываем чек-лист для следующего раза
+  for (const o of occurrences(now - 30 * 60e3, now)) {
+    const key = 'end:' + o.s + ':' + o.e;
+    if (o.e <= now && o.e > now - 30 * 60e3 && !notified[key]) {
+      notified[key] = now;
+      autoResetChecklist();
+    }
+  }
   // забываем старые отметки
   for (const k of Object.keys(notified)) if (now - notified[k] > 3 * 864e5) delete notified[k];
   save('schedNotified', notified);
@@ -177,17 +191,28 @@ function checkReminders() {
 function renderCheck() {
   const done = checklist.filter(c => c.d).length;
   $('#checkCount').textContent = done + ' из ' + checklist.length;
+  $('#checkReset').hidden = !done;
   $('#checkList').innerHTML = checklist.map(c =>
     `<li class="${c.d ? 'done' : ''}"><label><input type="checkbox" data-id="${esc(c.id)}" ${c.d ? 'checked' : ''}><span>${esc(c.t)}</span></label><button class="x" data-cdel="${esc(c.id)}" aria-label="Удалить пункт">×</button></li>`,
   ).join('');
 }
 const saveCheck = () => save('checklist', checklist);
 
+let lastAutoReset = 0;
+function autoResetChecklist() {
+  if (!settings.checkAuto || !checklist.some(c => c.d)) return;
+  if (Date.now() - lastAutoReset < 10 * 60e3) return;
+  lastAutoReset = Date.now();
+  checklist.forEach(c => (c.d = false));
+  saveCheck();
+  renderCheck();
+  toast('Отключение закончилось — чек-лист снова чистый для следующего раза');
+}
+
 function renderNotifBtn() {
   const btn = $('#notifBtn');
   const granted = 'Notification' in window && Notification.permission === 'granted' && settings.notif;
-  btn.textContent = granted ? '🔔 Уведомления включены' : '🔔 Разрешить уведомления';
-  btn.disabled = granted;
+  btn.hidden = granted;
 }
 
 export function init() {
@@ -202,6 +227,13 @@ export function init() {
     renderDays();
   });
   $('#schedForm').addEventListener('submit', addEntry);
+  $('#schedAddBtn').addEventListener('click', () => showForm(true));
+  $('#schedCancel').addEventListener('click', () => showForm(false));
+  const auto = $('#checkAuto');
+  auto.checked = settings.checkAuto;
+  auto.addEventListener('change', () => { settings.checkAuto = auto.checked; saveSettings(); });
+  on('powerRestored', autoResetChecklist);
+  $('#checkReset').addEventListener('click', () => { checklist.forEach(c => (c.d = false)); saveCheck(); renderCheck(); });
   $('#schedList').addEventListener('click', e => {
     const id = e.target.closest('[data-del]')?.dataset.del;
     if (!id) return;
@@ -238,7 +270,6 @@ export function init() {
     inp.value = '';
     renderCheck();
   });
-  $('#checkReset').addEventListener('click', () => { checklist.forEach(c => (c.d = false)); saveCheck(); renderCheck(); toast('Все отметки сняты'); });
 
   on('tab', t => { if (t === 'plan') { render(); renderNotifBtn(); } });
   on('settings', () => { sel.value = String(settings.remindMin); renderNotifBtn(); });

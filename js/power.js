@@ -1,6 +1,6 @@
 // Раздел «Свет»: отслеживаем свет по зарядке телефона, журнал, напряжение, режим монитора.
 import {
-  $, load, save, settings, on, emit, fmtDur, fmtClock, fmtDayTime, fmtTime, esc,
+  $, load, save, settings, on, emit, fmtDur, fmtDurShort, fmtClock, fmtDayTime, fmtTime, esc,
   alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid,
 } from './util.js';
 import { lineChart } from './chart.js';
@@ -50,6 +50,7 @@ function endOutage(when, approx) {
   persist();
   alertUser('💡 Свет дали!', 'Света не было ' + fmtDur(r.e - r.s), { tag: 'power', sound: 'up' });
   emit('power');
+  emit('powerRestored', r);
 }
 
 // Реакция на состояние зарядки. from — время, с которого мы «не смотрели».
@@ -165,7 +166,7 @@ export function render() {
 
   const pill = $('#pillPower');
   pill.querySelector('.dot').className = 'dot ' + (off ? 'bad' : st === 'on' ? 'good' : '');
-  pill.querySelector('span').textContent = off ? 'Нет ' + fmtClock(now - open.s) : st === 'on' ? 'Свет есть' : 'Свет ?';
+  pill.querySelector('span').textContent = off ? 'Нет ' + fmtClock(now - open.s) : st === 'on' ? 'Свет есть' : 'Не на зарядке';
 
   if ($('#tab-power').classList.contains('active')) { renderStats(); renderLog(); }
   if (!$('#monitor').hidden) renderMonitor();
@@ -177,29 +178,39 @@ function renderStats() {
   const d7 = downtime(power.log, now - 7 * 864e5, now);
   $('#powStats').innerHTML =
     `<div class="stat"><b>${d1.count}</b><small>раз за 24 ч</small></div>` +
-    `<div class="stat"><b>${d7.total ? fmtDur(d7.total) : '0'}</b><small>всего за 7 дн</small></div>` +
-    `<div class="stat"><b>${d7.longest ? fmtDur(d7.longest) : '—'}</b><small>самое долгое</small></div>`;
+    `<div class="stat"><b>${d7.total ? fmtDurShort(d7.total) : '0'}</b><small>всего за 7 дн</small></div>` +
+    `<div class="stat"><b>${d7.longest ? fmtDurShort(d7.longest) : '—'}</b><small>самое долгое</small></div>`;
   const days = [];
   const today = dayStart(now);
-  for (let i = 6; i >= 0; i--) {
-    const s = today - i * 864e5;
+  for (let i = 29; i >= 0; i--) {
+    const s = dayStart(today - i * 864e5 + 3 * 3600e3);
     days.push({ s, d: downtime(power.log, s, s + 864e5).total });
   }
   const max = Math.max(3600e3, ...days.map(d => d.d));
-  $('#powBars').innerHTML = days.map(d =>
-    `<div class="bar"><b>${shortDur(d.d)}</b><i class="${d.d ? '' : 'zero'}" style="height:${Math.max(2, (d.d / max) * 90)}%"></i>` +
-    `<small>${d.s === today ? 'сег' : WEEKDAYS[new Date(d.s).getDay()]}</small></div>`,
-  ).join('');
+  const html = days.map(d => {
+    const dt = new Date(d.s);
+    const label = d.s === today ? 'сег' : WEEKDAYS[dt.getDay()];
+    return `<div class="bar${d.s === today ? ' today' : ''}"><b>${shortDur(d.d)}</b><i class="${d.d ? '' : 'zero'}" style="height:${Math.max(2, (d.d / max) * 80)}%"></i>` +
+      `<small>${label}<br>${dt.getDate()}</small></div>`;
+  }).join('');
+  const bars = $('#powBars');
+  if (bars.dataset.html !== html) {
+    bars.innerHTML = html;
+    bars.dataset.html = html;
+    const sc = $('#powBarsScroll');
+    if (!sc.dataset.scrolled) { sc.scrollLeft = sc.scrollWidth; if (sc.scrollWidth > sc.clientWidth) sc.dataset.scrolled = '1'; }
+  }
 }
 
 function renderLog() {
   const now = Date.now();
-  const items = power.log.slice(-25).reverse();
-  $('#powLog').innerHTML = items.length
-    ? items.map(r => `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
-      `<div class="l-sub">${r.e ? 'света не было' : 'света нет сейчас'}${r.m ? ', вручную' : ''}${r.a ? ', время примерное' : ''}</div></div>` +
-      `<div class="l-val">${fmtDur((r.e ?? now) - r.s)}</div><button class="x" data-del="${esc(r.id || r.s)}" aria-label="Удалить">×</button></li>`).join('')
-    : '<li class="empty">Отключений пока не записано</li>';
+  const items = power.log.slice(-60).reverse();
+  const li = r => `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
+    `<div class="l-sub">${r.e ? 'света не было' : 'света нет сейчас'}${r.m ? ', вручную' : ''}${r.a ? ', время примерное' : ''}</div></div>` +
+    `<div class="l-val">${fmtDur((r.e ?? now) - r.s)}</div><button class="x" data-del="${esc(r.id || r.s)}" aria-label="Удалить">×</button></li>`;
+  $('#powLog').innerHTML = items.length ? items.slice(0, 5).map(li).join('') : '<li class="empty">Отключений пока не записано</li>';
+  $('#powMore').hidden = items.length <= 5;
+  if (items.length > 5 && $('#powMore').open) $('#powLogAll').innerHTML = items.slice(5).map(li).join('');
 }
 
 // ---------- напряжение ----------
@@ -213,13 +224,14 @@ function renderVolts() {
   const vs = power.volts;
   const last = vs[vs.length - 1];
   const box = $('#voltNow');
+  $('#voltSummary').textContent = last ? 'последнее: ' + String(last.v).replace('.', ',') + ' В' : 'записи вручную';
   if (last) {
     const l = voltLevel(last.v);
     box.innerHTML = `<div class="volt-big ${l.cls}"><b>${String(last.v).replace('.', ',')} В</b><span>${l.txt}</span></div><div class="l-sub">${esc(fmtDayTime(last.t))}</div>`;
   } else box.innerHTML = '';
   const now = Date.now();
   const week = vs.filter(p => p.t > now - 7 * 864e5);
-  lineChart($('#voltChart'), week.slice(-60), { band: [settings.vMin, settings.vMax], dots: true, empty: 'Запиши первое значение' });
+  if ($('#voltCard').open) lineChart($('#voltChart'), vs.slice(-150), { band: [settings.vMin, settings.vMax], dots: true, step: 26, axis: $('#voltAxis'), empty: 'Запиши первое значение' });
   if (week.length) {
     const arr = week.map(p => p.v);
     const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
@@ -228,7 +240,7 @@ function renderVolts() {
       `<div class="stat"><b>${f(avg)} В</b><small>среднее</small></div>` +
       `<div class="stat"><b>${f(Math.max(...arr))} В</b><small>максимум</small></div>`;
   } else $('#voltStats').innerHTML = '';
-  $('#voltLog').innerHTML = vs.slice(-15).reverse().map(p => {
+  $('#voltLog').innerHTML = vs.slice(-50).reverse().map(p => {
     const l = voltLevel(p.v);
     return `<li><span class="l-sub">${esc(fmtDayTime(p.t))}</span><span class="l-val" style="color:var(--${l.cls})">${String(p.v).replace('.', ',')} В</span><button class="x" data-vdel="${p.t}" aria-label="Удалить">×</button></li>`;
   }).join('');
@@ -345,7 +357,7 @@ export function init() {
       render();
     }
   });
-  $('#powLog').addEventListener('click', e => {
+  const delLog = e => {
     const id = e.target.closest('[data-del]')?.dataset.del;
     if (!id) return;
     const i = power.log.findIndex(r => String(r.id || r.s) === id);
@@ -355,7 +367,11 @@ export function init() {
     if (wasOpen) { power.mon.state = power.charging ? 'on' : 'idle'; power.mon.since = Date.now(); }
     persist();
     render();
-  });
+  };
+  $('#powLog').addEventListener('click', delLog);
+  $('#powLogAll').addEventListener('click', delLog);
+  $('#powMore').addEventListener('toggle', renderLog);
+  $('#voltCard').addEventListener('toggle', renderVolts);
   $('#voltForm').addEventListener('submit', addVolt);
   $('#voltLog').addEventListener('click', e => {
     const t = e.target.closest('[data-vdel]')?.dataset.vdel;

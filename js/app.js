@@ -1,22 +1,58 @@
 // Точка входа: вкладки, настройки, установка, резервная копия.
 import {
   $, $$, settings, saveSettings, emit, on, touchSeen, unlockAudio, alertUser, askNotify,
-  toast, allData, save, remove,
+  toast, allData, save, load, remove,
 } from './util.js';
 import * as net from './net.js';
 import * as power from './power.js';
 import * as schedule from './schedule.js';
 import * as game from './game.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 // ---------- вкладки ----------
-function go(tab) {
-  $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + tab));
+const TABS = ['net', 'power', 'plan', 'game', 'more'];
+let current = 'net';
+
+function go(tab, dir = 0) {
+  current = tab;
+  $$('.tab').forEach(t => {
+    const on = t.id === 'tab-' + tab;
+    t.classList.toggle('active', on);
+    t.classList.toggle('from-right', on && dir > 0);
+    t.classList.toggle('from-left', on && dir < 0);
+  });
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   try { sessionStorage.setItem('sv.tab', tab); } catch (e) { /* ignore */ }
   window.scrollTo({ top: 0 });
   emit('tab', tab);
+}
+
+// Свайп влево/вправо по экрану — переключение разделов.
+function bindSwipe() {
+  let x0 = 0, y0 = 0, t0 = 0, skip = false;
+  const main = $('#main');
+  main.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { skip = true; return; }
+    const t = e.touches[0];
+    x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+    // не мешаем листать графики, вводить текст и жать кнопку в игре
+    skip = !!e.target.closest('.chart-scroll, .bars-scroll, input, select, textarea, .no-swipe, .seg, .chips');
+  }, { passive: true });
+  main.addEventListener('touchend', e => {
+    if (skip) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Date.now() - t0 > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const i = TABS.indexOf(current) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < TABS.length) go(TABS[i], dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
+// ---------- приветствие ----------
+function showWelcome(force) {
+  if (!force && load('welcomed', false)) return;
+  $('#welcome').hidden = false;
 }
 
 // ---------- тема ----------
@@ -41,8 +77,9 @@ function bindSettings() {
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
-  const sound = $('#optSound'), vibro = $('#optVibro'), notif = $('#optNotif');
+  const sound = $('#optSound'), vibro = $('#optVibro'), notif = $('#optNotif'), slow = $('#optSlow');
   const sync = () => {
+    slow.checked = settings.slowAlert;
     sound.checked = settings.sound;
     vibro.checked = settings.vibro;
     notif.checked = settings.notif && 'Notification' in window && Notification.permission === 'granted';
@@ -54,6 +91,7 @@ function bindSettings() {
   on('settings', sync);
   sound.addEventListener('change', () => { settings.sound = sound.checked; saveSettings(); });
   vibro.addEventListener('change', () => { settings.vibro = vibro.checked; saveSettings(); });
+  slow.addEventListener('change', () => { settings.slowAlert = slow.checked; saveSettings(); });
   notif.addEventListener('change', async () => {
     if (notif.checked) await askNotify();
     else { settings.notif = false; saveSettings(); }
@@ -131,6 +169,9 @@ function start() {
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
   bindSettings();
   bindInstall();
+  bindSwipe();
+  $('#welcomeOk').addEventListener('click', () => { $('#welcome').hidden = true; save('welcomed', true); });
+  $('#helpBtn').addEventListener('click', () => showWelcome(true));
   $('#version').textContent = 'Версия ' + VERSION + '. Данные хранятся только на этом устройстве.';
 
   net.init();
@@ -145,6 +186,7 @@ function start() {
   let first = 'net';
   try { first = sessionStorage.getItem('sv.tab') || new URLSearchParams(location.search).get('tab') || 'net'; } catch (e) { /* ignore */ }
   go($('#tab-' + first) ? first : 'net');
+  showWelcome(false);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

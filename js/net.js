@@ -1,6 +1,6 @@
 // Раздел «Сеть»: есть ли интернет, пинг, скорость, журнал пропаданий.
 import {
-  $, load, save, settings, on, emit, fmtDur, fmtDayTime, fmtTime, fmtSpeed, esc,
+  $, load, save, settings, saveSettings, on, emit, fmtDur, fmtDurShort, fmtDayTime, fmtTime, fmtSpeed, esc,
   alertUser, prevSeen, toast,
 } from './util.js';
 import { lineChart } from './chart.js';
@@ -11,7 +11,7 @@ const TARGETS = [
 ];
 const SPEED_DOWN = 'https://speed.cloudflare.com/__down?bytes=';
 const SPEED_UP = 'https://speed.cloudflare.com/__up';
-const MAX_SAMPLES = 90;
+const MAX_SAMPLES = 360; // примерно час при проверке раз в 10 с
 
 export const net = {
   online: null, // true / false / null — ещё не знаем
@@ -86,6 +86,7 @@ function setOnline(isOn, ms, gapFrom) {
   if (net.log.length > 300) net.log.splice(0, net.log.length - 300);
   save('netLog', net.log);
   net.online = isOn;
+  slowCheck();
   emit('net');
   render();
 }
@@ -95,9 +96,24 @@ export function restart() {
   timer = setInterval(check, settings.netInterval * 1000);
 }
 
+// ---------- «интернет тормозит» ----------
+let slowSince = 0;
+let slowAlerted = 0;
+function slowCheck() {
+  if (!settings.slowAlert || !net.online) { slowSince = 0; return; }
+  const last = net.samples.slice(-4);
+  const slow = last.length === 4 && last.every(x => x.v != null && x.v > 400);
+  if (!slow) { slowSince = 0; return; }
+  if (!slowSince) slowSince = Date.now();
+  if (Date.now() - slowAlerted > 30 * 60e3) {
+    slowAlerted = Date.now();
+    alertUser('🐢 Интернет тормозит', 'Пинг держится выше 400 мс, сейчас ' + net.ping + ' мс', { tag: 'slow', sound: 'info' });
+  }
+}
+
 // ---------- тест скорости ----------
 let speedBusy = false;
-async function speedTest() {
+async function speedTest(auto = false) {
   if (speedBusy) return;
   speedBusy = true;
   const btn = $('#spStart');
@@ -116,15 +132,15 @@ async function speedTest() {
   } catch (e) {
     if (down == null) dEl.textContent = '—';
     uEl.textContent = '—';
-    toast('Не получилось измерить скорость. Возможно, сервер теста недоступен в твоей сети.', 5000);
+    if (!auto) toast('Не получилось измерить скорость. Возможно, сервер теста недоступен в твоей сети.', 5000);
   }
   if (down != null) {
-    net.speeds.unshift({ t: Date.now(), d: down, u: up, p: net.ping });
-    net.speeds = net.speeds.slice(0, 10);
+    net.speeds.unshift({ t: Date.now(), d: down, u: up, p: net.ping, a: auto ? 1 : 0 });
+    net.speeds = net.speeds.slice(0, 30);
     save('netSpeeds', net.speeds);
   }
   btn.disabled = false;
-  btn.textContent = 'Запустить тест скорости';
+  btn.textContent = 'Измерить скорость';
   speedBusy = false;
   renderSpeeds();
 }
@@ -220,10 +236,16 @@ export function render() {
   pill.querySelector('span').textContent = st == null ? 'Сеть…' : st ? (net.ping != null ? net.ping + ' мс' : 'Онлайн') : 'Нет сети';
 
   if ($('#tab-net').classList.contains('active')) {
-    lineChart($('#pingChart'), net.samples, { floor0: true, empty: 'Собираю данные…' });
+    const lastT = net.samples.length ? net.samples[net.samples.length - 1].t : 0;
+    if (lastT !== drawnT) {
+      drawnT = lastT;
+      lineChart($('#pingChart'), net.samples, { floor0: true, step: 5, axis: $('#pingAxis'), empty: 'Собираю данные…' });
+    }
     renderLog();
   }
 }
+let drawnT = -1;
+export function redraw() { drawnT = -1; render(); }
 
 function renderLog() {
   const now = Date.now();
@@ -232,24 +254,25 @@ function renderLog() {
   const up = 100 - (d7.total / (7 * 864e5)) * 100;
   $('#netStats').innerHTML =
     `<div class="stat"><b>${d1.count}</b><small>за 24 ч</small></div>` +
-    `<div class="stat"><b>${d7.total ? fmtDur(d7.total) : '0'}</b><small>без сети за 7 дн</small></div>` +
+    `<div class="stat"><b>${d7.total ? fmtDurShort(d7.total) : '0'}</b><small>без сети за 7 дн</small></div>` +
     `<div class="stat"><b>${up >= 99.95 ? '100' : up.toFixed(1).replace('.', ',')}%</b><small>время онлайн</small></div>`;
-  const items = net.log.slice(-20).reverse();
-  $('#netLog').innerHTML = items.length
-    ? items.map(r => {
-      const dur = (r.e ?? now) - r.s;
-      return `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
-        `<div class="l-sub">${r.e ? 'интернета не было' : 'интернета нет до сих пор'}${r.a ? ', время примерное' : ''}</div></div>` +
-        `<div class="l-val">${fmtDur(dur)}</div></li>`;
-    }).join('')
-    : '<li class="empty">Пропаданий пока не было 👍</li>';
+  const items = net.log.slice(-50).reverse();
+  const li = r => {
+    const dur = (r.e ?? now) - r.s;
+    return `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
+      `<div class="l-sub">${r.e ? 'интернета не было' : 'интернета нет до сих пор'}${r.a ? ', время примерное' : ''}</div></div>` +
+      `<div class="l-val">${fmtDur(dur)}</div></li>`;
+  };
+  $('#netLog').innerHTML = items.length ? items.slice(0, 5).map(li).join('') : '<li class="empty">Пропаданий пока не было 👍</li>';
+  $('#netMore').hidden = items.length <= 5;
+  if (items.length > 5 && $('#netMore').open) $('#netLogAll').innerHTML = items.slice(5).map(li).join('');
 }
 
 function renderSpeeds() {
   const list = $('#spHistory');
   list.innerHTML = net.speeds.map(s =>
-    `<li><span class="l-sub">${esc(fmtDayTime(s.t))}</span><span class="l-val">↓ ${fmtSpeed(s.d)} · ↑ ${s.u != null ? fmtSpeed(s.u) : '—'} Мбит/с</span></li>`,
-  ).join('');
+    `<li><span class="l-sub">${esc(fmtDayTime(s.t))}${s.a ? ' · авто' : ''}</span><span class="l-val">↓ ${fmtSpeed(s.d)} · ↑ ${s.u != null ? fmtSpeed(s.u) : '—'} Мбит/с</span></li>`,
+  ).join('') || '<li class="empty">Замеров пока не было</li>';
   if (net.speeds[0]) {
     $('#spDown').textContent = fmtSpeed(net.speeds[0].d);
     $('#spUp').textContent = net.speeds[0].u != null ? fmtSpeed(net.speeds[0].u) : '—';
@@ -266,14 +289,31 @@ export function init() {
   }
   lastTick = Date.now();
 
-  $('#spStart').addEventListener('click', speedTest);
+  $('#spStart').addEventListener('click', () => speedTest(false));
+  const auto = $('#autoSpeed');
+  auto.value = String(settings.autoSpeed);
+  auto.addEventListener('change', () => {
+    settings.autoSpeed = Number(auto.value);
+    saveSettings();
+    if (settings.autoSpeed) toast('Буду мерить скорость сам, когда телефон в Wi-Fi');
+  });
+  on('settings', () => { auto.value = String(settings.autoSpeed); });
+  $('#netMore').addEventListener('toggle', renderLog);
+  // автозамер скорости: только онлайн и только по Wi-Fi, чтобы не тратить мобильный трафик
+  setInterval(() => {
+    if (!settings.autoSpeed || !net.online || speedBusy) return;
+    const c = navigator.connection;
+    if (c && c.type && c.type !== 'wifi' && c.type !== 'ethernet') return;
+    const last = net.speeds[0] ? net.speeds[0].t : 0;
+    if (Date.now() - last >= settings.autoSpeed * 60e3) speedTest(true);
+  }, 60e3);
   $('#netCheckNow').addEventListener('click', () => { check(); toast('Проверяю…', 1200); });
   window.addEventListener('online', check);
   window.addEventListener('offline', () => setOnline(false, null, null));
   if (navigator.connection) navigator.connection.addEventListener('change', () => { check(); render(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   on('settings', restart);
-  on('tab', t => { if (t === 'net') render(); });
+  on('tab', t => { if (t === 'net') redraw(); });
   renderSpeeds();
   render();
   check();
