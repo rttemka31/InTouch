@@ -196,7 +196,7 @@ export function downtime(log, from, to) {
   return { total, count, longest };
 }
 
-function connInfo() {
+export function connInfo() {
   const c = navigator.connection;
   if (!c) return { type: '—', label: 'тип связи' };
   const names = { wifi: 'Wi-Fi', cellular: 'Мобильная', ethernet: 'Кабель', bluetooth: 'Bluetooth', none: 'Нет', wimax: 'WiMAX', other: 'Другая' };
@@ -206,6 +206,17 @@ function connInfo() {
   const words = { '4G': 'Быстрая', '3G': 'Средняя', '2G': 'Медленная', 'SLOW-2G': 'Очень медленная' };
   return { type: words[eff] || '—', label: 'скорость сети' };
 }
+
+export function qualityWord(ms) {
+  if (ms == null) return '';
+  if (ms < 60) return 'отлично';
+  if (ms < 120) return 'хорошо';
+  if (ms < 250) return 'средне';
+  return 'медленно';
+}
+
+export const runSpeedTest = () => speedTest(false);
+export const isSpeedBusy = () => speedBusy;
 
 function quality(ms) {
   if (ms == null) return '';

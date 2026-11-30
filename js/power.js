@@ -397,6 +397,21 @@ export function init() {
   render();
 }
 
+// Коротко для «Главной».
+export function summary() {
+  const st = power.mon.state;
+  const open = openOutage();
+  const now = Date.now();
+  if (st === 'off' && open) return { cls: 'bad', value: 'Нет света', sub: 'уже ' + fmtClock(now - open.s) };
+  if (st === 'on') {
+    const d = device();
+    return { cls: 'good', value: 'Есть', sub: (d === 'pc' ? 'работает от сети' : 'заряжается от сети') + ' · ' + fmtDurShort(now - (power.mon.since || now)) };
+  }
+  if (power.supported === false) return { cls: '', value: '?', sub: 'нет данных о зарядке' };
+  if (power.supported == null) return { cls: '', value: '…', sub: 'проверяю зарядку' };
+  return { cls: 'warn', value: '?', sub: isMobile ? 'поставь телефон на зарядку' : 'подключи зарядку' };
+}
+
 export function clearLogs() {
   power.log = [];
   power.mon = { state: power.charging ? 'on' : power.supported ? 'idle' : null, since: Date.now() };

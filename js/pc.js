@@ -6,7 +6,7 @@ import { lineChart } from './chart.js';
 import { net } from './net.js';
 
 const MAX = 300; // 5 минут при опросе раз в секунду
-const pc = { on: false, stopped: false, rx: [], tx: [], last: null, fails: 0 };
+export const pc = { on: false, stopped: false, rx: [], tx: [], last: null, fails: 0 };
 
 const APP_NAMES = {
   chrome: 'Google Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', opera: 'Opera', browser: 'Яндекс Браузер',
@@ -17,7 +17,7 @@ const APP_NAMES = {
 };
 
 const mbit = bytesPerSec => (bytesPerSec * 8) / 1e6;
-function fmtMbit(v) {
+export function fmtMbit(v) {
   const s = v < 1 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : String(Math.round(v));
   return s.replace('.', ',');
 }
@@ -36,16 +36,20 @@ async function poll() {
     pc.rx.push({ t, v: mbit(d.rx) });
     pc.tx.push({ t, v: mbit(d.tx) });
     if (pc.rx.length > MAX) { pc.rx.shift(); pc.tx.shift(); }
+    // скачивание и отдача видны в шапке в любом разделе
+    const pill = $('#pillLoad');
+    pill.hidden = false;
+    pill.querySelector('span').textContent = '↓ ' + fmtMbit(mbit(d.rx)) + '  ↑ ' + fmtMbit(mbit(d.tx)) + ' Мбит/с';
     render();
   } catch (e) {
     pc.fails++;
-    if (pc.on && pc.fails >= 3) renderDown('Сервер не отвечает. Запусти иконку «Свет и Сеть» на рабочем столе.');
+    if (pc.on && pc.fails >= 3) { renderDown('Сервер не отвечает. Запусти иконку «Свет и Сеть» на рабочем столе.'); $('#pillLoad').hidden = true; }
   }
   // свёрнутое окно опрашивает редко — этого хватает, чтобы сервер не выключился
   setTimeout(poll, document.hidden ? 30e3 : 1000);
 }
 
-function capacity() {
+export function capacity() {
   const recent = net.speeds.slice(0, 5);
   const d = Math.max(0, ...recent.map(s => s.d || 0));
   const u = Math.max(0, ...recent.map(s => s.u || 0));
@@ -154,6 +158,8 @@ export function init() {
     pc.stopped = true;
     try { await fetch('api/stop', { cache: 'no-store' }); } catch (e) { /* уже выключен */ }
     renderDown('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку «Свет и Сеть» на рабочем столе.');
+    pc.on = false;
+    $('#pillLoad').hidden = true;
     toast('Сервер выключен');
   });
   $('#pcAppsBox').addEventListener('toggle', loadApps);

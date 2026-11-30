@@ -15,6 +15,7 @@
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true">⚡</span>Свет и Сеть</div>
   <div class="pills">
+    <button class="pill load" id="pillLoad" data-go="home" hidden><span></span></button>
     <button class="pill" id="pillNet" data-go="net"><i class="dot"></i><span>Сеть…</span></button>
     <button class="pill" id="pillPower" data-go="power"><i class="dot"></i><span>Свет…</span></button>
   </div>
@@ -26,8 +27,17 @@
 </div>
 
 <main id="main">
+  <!-- ================= ГЛАВНАЯ ================= -->
+  <section class="tab active" id="tab-home" aria-label="Главное">
+    <div class="home-head">
+      <h2>Всё главное</h2>
+      <span class="hint" id="homeHint">Нажми на плитку, чтобы открыть подробности.</span>
+    </div>
+    <div class="home-grid" id="homeGrid"></div>
+  </section>
+
   <!-- ================= СЕТЬ ================= -->
-  <section class="tab active" id="tab-net" aria-label="Интернет">
+  <section class="tab" id="tab-net" aria-label="Интернет">
     <div class="card hero" id="netHero">
       <div class="hero-row">
         <div class="big-dot" id="netDot"></div>
@@ -363,7 +373,8 @@
 </main>
 
 <nav class="tabs" aria-label="Разделы">
-  <button data-tab="net" class="on"><span>📶</span>Сеть</button>
+  <button data-tab="home" class="on"><span>🏠</span>Главная</button>
+  <button data-tab="net"><span>📶</span>Сеть</button>
   <button data-tab="power"><span>💡</span>Свет</button>
   <button data-tab="plan"><span>🗓️</span>График</button>
   <button data-tab="game"><span>🎮</span>Игра</button>
@@ -384,6 +395,7 @@
     <div class="w-logo">⚡</div>
     <h2 id="welcomeTitle">Привет! Вот что тут есть</h2>
     <ul class="w-list">
+      <li><span>🏠</span><div><b>Главная</b><br>Все главные цифры на одном экране: пинг, скорость, свет, график.</div></li>
       <li><span>📶</span><div><b>Сеть</b><br><span data-desk="Интернет, пинг и живая нагрузка на сеть компьютера.">Сам проверяет интернет и пинг каждые несколько секунд.</span></div></li>
       <li><span>💡</span><div><b>Свет</b><br><span data-desk="Ноутбук на зарядке? Я замечу, когда пропадёт свет.">Поставь телефон на зарядку, и я замечу, когда пропадёт свет.</span></div></li>
       <li><span>🗓️</span><div><b>График</b><br>Впиши время отключений, и я напомню заранее.</div></li>

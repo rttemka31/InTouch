@@ -2,6 +2,7 @@
 import {
   $, $$, load, save, settings, saveSettings, on, fmtDur, fmtDay, fmtTime, esc, uid,
   alertUser, askNotify, toast, dayStart, WEEKDAYS,
+  fmtDurShort,
 } from './util.js';
 
 let entries = load('sched', []); // {id, mode: daily|week|date, days:[0..6], date:'YYYY-MM-DD', from:'HH:MM', to:'HH:MM'}
@@ -58,6 +59,23 @@ export function current(now = Date.now()) {
 }
 export function next(now = Date.now()) {
   return occurrences(now, now + 8 * 864e5).find(o => o.s > now) || null;
+}
+
+// Коротко для «Главной».
+export function summary() {
+  const now = Date.now();
+  if (!entries.length) return { cls: '', value: 'Пусто', sub: 'добавь свой график' };
+  const cur = current(now);
+  if (cur) return { cls: 'bad', value: 'до ' + fmtTime(cur.e), sub: 'сейчас отключение по графику' };
+  const nx = next(now);
+  if (nx) {
+    return {
+      cls: nx.s - now < settings.remindMin * 60e3 ? 'warn' : '',
+      value: 'через ' + fmtDurShort(nx.s - now),
+      sub: fmtDay(nx.s) + ', ' + fmtTime(nx.s) + '–' + fmtTime(nx.e),
+    };
+  }
+  return { cls: '', value: 'Нет', sub: 'на неделю отключений нет' };
 }
 
 function describe(en) {

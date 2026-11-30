@@ -8,12 +8,13 @@ import * as power from './power.js';
 import * as schedule from './schedule.js';
 import * as game from './game.js';
 import * as pc from './pc.js';
+import * as home from './home.js';
 
-const VERSION = '1.2.1'; // должна совпадать с version.json
+const VERSION = '1.3.0'; // должна совпадать с version.json
 
 // ---------- вкладки ----------
-const TABS = ['net', 'power', 'plan', 'game', 'more'];
-let current = 'net';
+const TABS = ['home', 'net', 'power', 'plan', 'game', 'more'];
+let current = 'home';
 
 function go(tab, dir = 0) {
   current = tab;
@@ -280,14 +281,16 @@ function start() {
   schedule.init();
   game.init();
   pc.init();
+  home.init();
+  on('go', t => go(t));
 
   touchSeen();
   setInterval(touchSeen, 10e3);
   document.addEventListener('visibilitychange', () => { if (document.hidden) touchSeen(); });
 
-  let first = 'net';
-  try { first = sessionStorage.getItem('sv.tab') || new URLSearchParams(location.search).get('tab') || 'net'; } catch (e) { /* ignore */ }
-  go($('#tab-' + first) ? first : 'net');
+  let first = 'home';
+  try { first = new URLSearchParams(location.search).get('tab') || sessionStorage.getItem('sv.tab') || 'home'; } catch (e) { /* ignore */ }
+  go($('#tab-' + first) ? first : 'home');
   showWelcome(false);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
