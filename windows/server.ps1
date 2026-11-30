@@ -37,28 +37,44 @@ function Open-AppWindow([string]$url) {
 try {
   $r = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/ping" -TimeoutSec 2
   if ($r.Content -match 'svet-i-set') {
+    # сервер уже работает: просим его проверить обновления и просто открываем окно
+    try { Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/update" -TimeoutSec 2 | Out-Null } catch {}
     Open-AppWindow "http://localhost:$PreferredPort/"
     exit
   }
 } catch {}
 
 # ---------- обновление в фоне: приложение увидит новый version.json и предложит обновиться ----------
+# Результат каждой проверки пишется в %LOCALAPPDATA%\SvetISet\update.log
+$LogFile = Join-Path (Split-Path -Parent $AppDir) 'update.log'
+$script:lastUpdateStart = [DateTime]::MinValue
+
 function Start-AppUpdate {
-Start-Job -ArgumentList $RepoZip, $AppDir -ScriptBlock {
-  param($zipUrl, $dir)
-  try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = 'SilentlyContinue'
-    $tmp = Join-Path $env:TEMP ('svetiset-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $tmp | Out-Null
-    $zip = Join-Path $tmp 'app.zip'
-    Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $zip -TimeoutSec 20
-    Expand-Archive -Path $zip -DestinationPath $tmp -Force
-    $src = Get-ChildItem -Path $tmp -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'index.html') } | Select-Object -First 1
-    if ($src) { & robocopy.exe $src.FullName $dir /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null }
-    Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
-  } catch {}
-} | Out-Null
+  if (([DateTime]::Now - $script:lastUpdateStart).TotalSeconds -lt 30) { return }
+  $script:lastUpdateStart = [DateTime]::Now
+  Start-Job -ArgumentList $RepoZip, $AppDir, $LogFile -ScriptBlock {
+    param($zipUrl, $dir, $log)
+    $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      $ProgressPreference = 'SilentlyContinue'
+      $tmp = Join-Path $env:TEMP ('svetiset-' + [guid]::NewGuid().ToString('N'))
+      New-Item -ItemType Directory -Path $tmp | Out-Null
+      $zip = Join-Path $tmp 'app.zip'
+      Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $zip -TimeoutSec 30
+      Expand-Archive -Path $zip -DestinationPath $tmp -Force
+      $src = Get-ChildItem -Path $tmp -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'index.html') } | Select-Object -First 1
+      if (-not $src) { throw 'в архиве нет файлов приложения' }
+      & robocopy.exe $src.FullName $dir /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+      if ($LASTEXITCODE -ge 8) { throw ('robocopy вернул код ' + $LASTEXITCODE) }
+      $ver = '?'
+      try { $ver = (Get-Content -LiteralPath (Join-Path $src.FullName 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json).v } catch {}
+      Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
+      Add-Content -LiteralPath $log -Encoding UTF8 -Value ($stamp + ' · скачана версия ' + $ver)
+    } catch {
+      Add-Content -LiteralPath $log -Encoding UTF8 -Value ($stamp + ' · ошибка: ' + $_.Exception.Message)
+    }
+  } | Out-Null
 }
 Start-AppUpdate
 
@@ -229,6 +245,13 @@ function Invoke-Request($ctx) {
   $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
   switch ($path) {
     '/api/ping' { Send-Json $ctx ([ordered]@{ app = 'svet-i-set'; v = 1 }); return }
+    '/api/update' { Start-AppUpdate; Send-Json $ctx ([ordered]@{ started = $true }); return }
+    '/api/info' {
+      $lines = @()
+      if (Test-Path -LiteralPath $LogFile) { $lines = @(Get-Content -LiteralPath $LogFile -Encoding UTF8 -Tail 5) }
+      Send-Json $ctx ([ordered]@{ log = $lines })
+      return
+    }
     '/api/stats' { Send-Json $ctx (Get-Stats); return }
     '/api/apps' { Send-Json $ctx ([ordered]@{ apps = @(Get-NetApps) }); return }
     '/api/stop' {

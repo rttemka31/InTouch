@@ -9,7 +9,7 @@ import * as schedule from './schedule.js';
 import * as game from './game.js';
 import * as pc from './pc.js';
 
-const VERSION = '1.2.0'; // должна совпадать с version.json
+const VERSION = '1.2.1'; // должна совпадать с version.json
 
 // ---------- вкладки ----------
 const TABS = ['net', 'power', 'plan', 'game', 'more'];
@@ -74,17 +74,56 @@ function applyDesktop() {
 // Новая версия появляется в version.json: на телефоне — после выкладки на сайт,
 // на компьютере — когда сервер сам скачал свежие файлы.
 let updateDismissed = '';
-async function checkUpdate() {
+// Возвращает 'new' — есть новая версия, 'same' — уже последняя, 'error' — не получилось узнать.
+async function checkUpdate(force = false) {
   try {
     const r = await fetch('version.json?_=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) return 'error';
     const info = await r.json();
-    if (!info.v || info.v === VERSION || info.v === updateDismissed) return;
+    if (!info.v || info.v === VERSION) return 'same';
+    if (!force && info.v === updateDismissed) return 'new';
     $('#updTitle').textContent = '🎉 Вышло обновление ' + info.v;
     $('#updNotes').textContent = info.notes || '';
     $('#updateBar').hidden = false;
     $('#updateBar').dataset.v = info.v;
-  } catch (e) { /* нет сети — проверим позже */ }
+    return 'new';
+  } catch (e) { return 'error'; }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Кнопка «Проверить обновления». На компьютере сначала просим сервер скачать свежие файлы.
+async function manualUpdateCheck() {
+  const btn = $('#updCheck');
+  btn.disabled = true;
+  btn.textContent = '🔄 Проверяю…';
+  let res = 'error';
+  if (isPcServer) {
+    try { await fetch('api/update', { cache: 'no-store' }); } catch (e) { /* сервер выключен */ }
+    // скачивание идёт в фоне — ждём до 45 секунд
+    for (let i = 0; i < 15 && res !== 'new'; i++) {
+      await sleep(3000);
+      res = await checkUpdate(true);
+    }
+    showUpdateLog();
+  } else {
+    res = await checkUpdate(true);
+  }
+  btn.disabled = false;
+  btn.textContent = '🔄 Проверить обновления';
+  if (res === 'same') toast('У тебя последняя версия ' + VERSION + ' 👍');
+  else if (res === 'error') toast('Не получилось проверить. Нет интернета или сервер выключен.');
+}
+
+// На компьютере показываем, когда сервер последний раз скачивал обновление.
+async function showUpdateLog() {
+  if (!isPcServer) return;
+  try {
+    const r = await fetch('api/info', { cache: 'no-store' });
+    const d = await r.json();
+    const last = (d.log || []).slice(-1)[0];
+    $('#updLog').textContent = last ? 'Последняя проверка: ' + last : 'Сервер ещё не проверял обновления.';
+  } catch (e) { /* старый сервер без журнала */ }
 }
 
 async function applyUpdate() {
@@ -226,9 +265,12 @@ function start() {
   applyDesktop();
   $('#updGo').addEventListener('click', applyUpdate);
   $('#updLater').addEventListener('click', () => { updateDismissed = $('#updateBar').dataset.v; $('#updateBar').hidden = true; });
-  setTimeout(checkUpdate, 20e3);
-  setInterval(checkUpdate, 5 * 60e3);
+  $('#updCheck').addEventListener('click', manualUpdateCheck);
+  // на компьютере сервер качает обновление сразу после запуска — проверяем несколько раз в первую минуту
+  [15e3, 40e3, 75e3].forEach(ms => setTimeout(() => checkUpdate(), ms));
+  setInterval(() => checkUpdate(), 5 * 60e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  on('tab', t => { if (t === 'more') showUpdateLog(); });
   $('#welcomeOk').addEventListener('click', () => { $('#welcome').hidden = true; save('welcomed', true); });
   $('#helpBtn').addEventListener('click', () => showWelcome(true));
   $('#version').textContent = 'Версия ' + VERSION + '. Данные хранятся только на этом устройстве.';
