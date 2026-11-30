@@ -24,7 +24,8 @@ export function lineChart(canvas, pts, opt = {}) {
 
   const text = cssVar('--muted'), grid = cssVar('--line'), color = opt.color || cssVar('--accent');
   const bad = cssVar('--bad');
-  const vals = pts.filter(p => p.v != null).map(p => p.v);
+  const extra = opt.extra || [];
+  const vals = pts.concat(...extra.map(e => e.pts)).filter(p => p.v != null).map(p => p.v);
   let min = Math.min(...vals, Infinity), max = Math.max(...vals, -Infinity);
   if (opt.band) { min = Math.min(min, opt.band[0]); max = Math.max(max, opt.band[1]); }
   if (!isFinite(min) || !isFinite(max)) { min = 0; max = 100; }
@@ -66,7 +67,7 @@ export function lineChart(canvas, pts, opt = {}) {
     const today = dayStart(Date.now());
     for (let i = n - 1; i >= 0; i -= every) {
       const t = pts[i].t;
-      const label = (dayStart(t) !== today ? fmtDay(t) + ' ' : '') + fmtTime(t);
+      const label = opt.timeFmt ? opt.timeFmt(t) : (dayStart(t) !== today ? fmtDay(t) + ' ' : '') + fmtTime(t);
       c.textAlign = i === n - 1 ? 'right' : 'center';
       const x = Math.max(PAD_L + 20, tx(i));
       c.fillText(label, i === n - 1 ? Math.min(w - 2, tx(i) + 6) : x, h - 5);
@@ -74,18 +75,22 @@ export function lineChart(canvas, pts, opt = {}) {
     }
   }
 
-  // линия
-  c.strokeStyle = color;
-  c.lineWidth = 2;
-  c.lineJoin = 'round';
-  c.beginPath();
-  let pen = false;
-  pts.forEach((p, i) => {
-    if (p.v == null) { pen = false; return; }
-    const x = tx(i), y = ty(p.v);
-    if (!pen) { c.moveTo(x, y); pen = true; } else c.lineTo(x, y);
-  });
-  c.stroke();
+  // линии
+  const line = (list, col) => {
+    c.strokeStyle = col;
+    c.lineWidth = 2;
+    c.lineJoin = 'round';
+    c.beginPath();
+    let pen = false;
+    list.forEach((p, i) => {
+      if (p.v == null) { pen = false; return; }
+      const x = tx(i), y = ty(p.v);
+      if (!pen) { c.moveTo(x, y); pen = true; } else c.lineTo(x, y);
+    });
+    c.stroke();
+  };
+  extra.forEach(e => line(e.pts, e.color));
+  line(pts, color);
 
   pts.forEach((p, i) => {
     if (p.v == null) {
@@ -108,7 +113,8 @@ export function lineChart(canvas, pts, opt = {}) {
   // закреплённая ось Y
   if (opt.axis) {
     opt.axis.style.height = h + 'px';
-    opt.axis.innerHTML = n ? ticks.map(t => `<span style="top:${t.y}px">${Math.round(t.v)}</span>`).join('') : '';
+    const fmt = opt.fmt || (v => Math.round(v));
+    opt.axis.innerHTML = n ? ticks.map(t => `<span style="top:${t.y}px">${fmt(t.v)}</span>`).join('') : '';
   }
   canvas.dataset.drawn = '1';
   if (atEnd) box.scrollLeft = box.scrollWidth;

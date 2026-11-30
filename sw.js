@@ -1,9 +1,9 @@
 // Офлайн-режим: храним файлы приложения в кэше телефона.
-const CACHE = 'svet-i-set-v2';
+const CACHE = 'svet-i-set-v3';
 const FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/chart.js', 'js/net.js', 'js/power.js',
-  'js/schedule.js', 'js/game.js', 'js/game-data.js',
+  'js/schedule.js', 'js/game.js', 'js/game-data.js', 'js/pc.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/badge-96.png',
 ];
 
@@ -23,6 +23,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   // проверки интернета и тест скорости идут мимо кэша
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
+  // ответы локального сервера на компьютере всегда живые
+  if (url.pathname.includes('/api/')) return;
   // сначала сеть (чтобы обновления приходили сразу), без сети — кэш
   e.respondWith(
     fetch(e.request)

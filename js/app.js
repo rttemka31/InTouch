@@ -7,6 +7,7 @@ import * as net from './net.js';
 import * as power from './power.js';
 import * as schedule from './schedule.js';
 import * as game from './game.js';
+import * as pc from './pc.js';
 
 const VERSION = '1.1.0';
 
@@ -178,6 +179,7 @@ function start() {
   power.init();
   schedule.init();
   game.init();
+  pc.init();
 
   touchSeen();
   setInterval(touchSeen, 10e3);

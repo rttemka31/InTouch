@@ -23,6 +23,29 @@
 <main id="main">
   <!-- ================= СЕТЬ ================= -->
   <section class="tab active" id="tab-net" aria-label="Интернет">
+    <div class="card pc" id="pcCard" hidden>
+      <div class="card-h"><h2>💻 Нагрузка на сеть</h2><span class="badge" id="pcAdapter"></span></div>
+      <div class="speed">
+        <div class="speed-v"><span id="pcRx">0</span><small>Мбит/с ↓ скачивает</small></div>
+        <div class="speed-v"><span id="pcTx">0</span><small>Мбит/с ↑ отдаёт</small></div>
+      </div>
+      <div class="load-bar"><i id="pcLoadBar"></i></div>
+      <div class="load-txt" id="pcLoadTxt"></div>
+      <div class="chart-box">
+        <div class="chart-scroll"><canvas class="chart" id="pcChart" aria-label="График нагрузки на сеть"></canvas></div>
+        <div class="chart-axis" id="pcAxis"></div>
+      </div>
+      <p class="hint legend"><i class="lg rx"></i>скачивание <i class="lg tx"></i>отдача · последние 5 минут</p>
+      <div class="stats" id="pcStats"></div>
+      <p class="hint" id="pcWifiHint" hidden></p>
+      <details class="more" id="pcAppsBox">
+        <summary>Какие программы сейчас в сети</summary>
+        <ul class="list compact" id="pcApps"></ul>
+        <p class="hint">Число открытых соединений у каждой программы. Больше соединений — обычно больше трафика, но не всегда.</p>
+      </details>
+      <div class="pc-foot"><span class="hint" id="pcServer"></span><button class="btn ghost small" id="pcStop">Выключить сервер</button></div>
+    </div>
+
     <div class="card hero" id="netHero">
       <div class="hero-row">
         <div class="big-dot" id="netDot"></div>
@@ -253,6 +276,13 @@
       <div class="card-h"><h2>Установить на телефон</h2></div>
       <p class="hint first">Иконка появится на главном экране, работает без интернета.</p>
       <button class="btn wide" id="installBtn">📲 Установить</button>
+    </div>
+
+    <div class="card" id="pcInstallCard" hidden>
+      <div class="card-h"><h2>💻 Для компьютера с Windows</h2></div>
+      <p class="hint first">Скачай установщик и запусти один раз. На рабочем столе появится иконка «Свет и Сеть», а в разделе «Сеть» — живая нагрузка на сеть компьютера, сигнал Wi-Fi и пинг до роутера.</p>
+      <a class="btn wide" id="pcInstallBtn" href="windows/install.bat" download="Установить Свет и Сеть.bat">⬇️ Скачать установщик</a>
+      <p class="hint">Если Windows покажет синее окно «Система Windows защитила ваш компьютер», нажми «Подробнее» → «Выполнить в любом случае».</p>
     </div>
 
     <div class="card">

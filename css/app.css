@@ -400,3 +400,19 @@ details.fold[open] > summary { margin-bottom: 10px; }
 .w-list li { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; line-height: 1.35; }
 .w-list li span { font-size: 24px; width: 32px; text-align: center; flex: none; }
 .w-tip { background: var(--card-2); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 14px 0 4px; }
+
+/* ---------- нагрузка на сеть компьютера ---------- */
+.pc { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.load-bar { height: 10px; border-radius: 5px; background: var(--card-2); border: 1px solid var(--line); margin-top: 12px; overflow: hidden; }
+.load-bar i { display: block; height: 100%; width: 0; background: var(--good); transition: width 0.4s, background 0.4s; }
+.load-bar i.mid { background: var(--warn); }
+.load-bar i.high { background: var(--bad); }
+.load-txt { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+.legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lg { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.lg.rx { background: var(--accent); }
+.lg.tx { background: #5aa9ff; margin-left: 8px; }
+.pc .stats { margin-top: 12px; }
+.pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.pc-foot .hint { margin: 0; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
