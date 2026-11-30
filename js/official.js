@@ -3,6 +3,7 @@
 //   основной: github.com/chaichuk/UA-power-outages-monitor (18 регионов, шаг 30 минут),
 //   запасной: github.com/uapowerguardkit/outage-data-ua (Киев, Киевская обл., Днепр, Одесса).
 import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart } from './util.js';
+import { getGeo } from './ip.js';
 
 const PRIMARY = 'https://raw.githubusercontent.com/chaichuk/UA-power-outages-monitor/main/artifacts/last-message.json';
 const FALLBACK_URL = id => `https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/${id}.json`;
@@ -12,7 +13,6 @@ const FALLBACK = {
   'dnipropetrovska-oblast': { file: 'dnipro', name: 'Днепропетровская область' },
   'odeska-oblast': { file: 'odesa', name: 'Одесская область' },
 };
-const GEO = 'https://get.geojs.io/v1/ip/geo.json';
 const REFRESH_MS = 30 * 60e3;
 
 export const official = {
@@ -165,7 +165,7 @@ const GEO_MAP = [
 
 export async function detect(manual = false) {
   try {
-    const g = await getJson(GEO);
+    const g = await getGeo();
     const region = String(g.region || ''), city = String(g.city || '');
     let id = '';
     if (g.country_code === 'UA') {

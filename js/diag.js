@@ -1,6 +1,6 @@
 // «Где поломка»: проверяем цепочку устройство → роутер → интернет → DNS → сервисы
 // и говорим простыми словами, где проблема.
-import { $, esc, on, emit, toast, isPcServer, fmtDurShort } from './util.js';
+import { $, esc, on, emit, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
 import { net, stability } from './net.js';
 
 // Сайты для проверки. Достаточно любого ответа сервера, поэтому берём маленький favicon.
@@ -50,11 +50,11 @@ function verdict(r) {
     }
   }
   if (allFail) {
-    return { key: 'provider', cls: 'bad', short: 'Нет интернета', title: '🌐 Интернета нет', tip: isPcServer ? 'Перезагрузи роутер; если не поможет — звони провайдеру.' : 'Роутер это или провайдер — с телефона не различить. Перезагрузи роутер; на компьютере с иконкой «На связи» проверка точнее.' };
+    return { key: 'provider', cls: 'bad', short: 'Нет сети', title: '🌐 Интернета нет', tip: isPcServer ? 'Перезагрузи роутер; если не поможет — звони провайдеру.' : 'Роутер это или провайдер — с телефона не различить. Перезагрузи роутер; на компьютере с иконкой InTouch проверка точнее.' };
   }
   if (failed.length) {
     const names = failed.map(s => s.name).join(', ');
-    return { key: 'services', cls: 'warn', short: 'Сбой сервисов', title: `🧩 Не открываются: ${names}`, tip: 'Интернет в порядке, проблема у этих сервисов (сбой или блокировка).' };
+    return { key: 'services', cls: 'warn', short: 'Сервисы', title: `🧩 Не открываются: ${names}`, tip: 'Интернет в порядке, проблема у этих сервисов (сбой или блокировка).' };
   }
   if (st && st.loss != null && st.loss >= 5) {
     return { key: 'unstable', cls: 'warn', short: 'Нестабильно', title: `📉 Интернет работает, но теряет ${String(st.loss).replace('.', ',')}% пакетов`, tip: 'Похоже на слабый Wi-Fi или перегруженный канал. Подойди ближе к роутеру или проверь «Соседские сети».' };
@@ -63,7 +63,7 @@ function verdict(r) {
   if (slow.length) {
     return { key: 'slow', cls: 'warn', short: 'Медленно', title: `🐢 Медленно открываются: ${slow.join(', ')}`, tip: 'Интернет работает, но эти сайты отвечают долго.' };
   }
-  return { key: 'ok', cls: 'good', short: 'Всё в порядке', title: '✅ Всё работает', tip: isPcServer ? 'Роутер, провайдер, DNS и сервисы отвечают.' : 'Интернет и сервисы отвечают.' };
+  return { key: 'ok', cls: 'good', short: 'Всё ок', title: '✅ Всё работает', tip: isPcServer ? 'Роутер, провайдер, DNS и сервисы отвечают.' : 'Интернет и сервисы отвечают.' };
 }
 
 export async function run(manual = false) {
@@ -74,7 +74,7 @@ export async function run(manual = false) {
   const jobs = SERVICES.map(async s => ({ ...s, ms: r.online ? await reach(s.url) : null }));
   if (isPcServer) {
     jobs.push((async () => {
-      try { r.pc = await (await fetch('api/diag', { cache: 'no-store' })).json(); } catch (e) { r.pc = null; }
+      try { r.pc = await apiGet('api/diag'); } catch (e) { r.pc = null; r.pcErr = errText(e); }
       return null;
     })());
   }
@@ -108,14 +108,14 @@ export function render() {
   const okCount = r.services.filter(s => s.ms != null).length;
   const pcd = r.pc;
   const gwState = !pcd ? 'unknown' : (pcd.gw && pcd.gw.n >= 3 && pcd.gw.loss >= 60) ? 'bad' : pcd.gw ? 'good' : 'unknown';
-  const gwSub = !pcd ? 'не видно с телефона' : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + ' мс' : pcd.gw ? 'не отвечает' : 'нет данных';
+  const gwSub = !pcd ? (isPcServer ? 'нет данных' : 'не видно с телефона') : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + ' мс' : pcd.gw ? 'не отвечает' : 'нет данных';
   const inetState = v.key === 'provider' ? 'bad' : (okCount ? 'good' : 'bad');
   const dnsState = pcd ? (pcd.dnsOk ? 'good' : 'bad') : (okCount ? 'good' : 'unknown');
   const svcState = okCount === r.services.length ? 'good' : okCount ? 'warn' : 'bad';
   box.innerHTML =
     `<div class="dg-verdict ${v.cls}"><b>${esc(v.title)}</b><span>${esc(v.tip)}</span></div>` +
     '<div class="dg-chain">' +
-      node(isPcServer ? 'Компьютер' : 'Устройство', isPcServer ? '💻' : '📱', r.online ? 'good' : 'bad', r.online ? 'в сети' : 'нет сети') +
+      node(isPcServer ? 'ПК' : 'Телефон', isPcServer ? '💻' : '📱', r.online ? 'good' : 'bad', r.online ? 'в сети' : 'нет сети') +
       node('Роутер', '🏠', r.online ? gwState : 'unknown', gwSub) +
       node('Интернет', '🌐', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + ' мс' : '') +
       node('DNS', '🔤', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + ' мс' : '') +
@@ -124,6 +124,7 @@ export function render() {
     '<div class="dg-svc">' + r.services.map(s =>
       `<div class="dg-chip ${s.ms == null ? 'bad' : s.ms > 1500 ? 'warn' : 'good'}"><i></i>${esc(s.name)}<small>${s.ms == null ? 'нет' : s.ms + ' мс'}</small></div>`).join('') +
     '</div>' +
+    (r.pcErr ? `<p class="hint">Роутер и DNS не проверены. ${esc(r.pcErr)}</p>` : '') +
     `<p class="hint">Проверено ${fmtDurShort(Date.now() - diag.at)} назад.</p>`;
 }
 

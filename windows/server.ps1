@@ -1,9 +1,9 @@
-﻿# На связи — локальный сервер для Windows.
+﻿# InTouch — локальный сервер для Windows.
 # Открывает приложение в отдельном окне и сообщает ему нагрузку на сеть компьютера,
 # сигнал Wi-Fi, пинг до роутера и программы с открытыми соединениями.
 # Запускается без окна (через launch.vbs). Закрыл окно приложения — сервер выключился сам.
 
-param([switch]$Hidden)
+param([switch]$Hidden, [switch]$NoBrowser)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -16,14 +16,21 @@ if (-not $Hidden) {
     if ($hwnd -ne [IntPtr]::Zero) { [NaSvyazi.Win]::ShowWindow($hwnd, 0) | Out-Null }
   } catch {}
 }
-try { $Host.UI.RawUI.WindowTitle = 'На связи — сервер' } catch {}
+try { $Host.UI.RawUI.WindowTitle = 'InTouch — сервер' } catch {}
 
 $AppDir = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $AppRoot = $AppDir.TrimEnd('\') + '\'
 $RepoZip = 'https://github.com/rttemka31/Test/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
 $PreferredPort = 8787
 $IdleLimitSec = 120
-$AppName = 'На связи'
+$AppName = 'InTouch'
+# версия этого сервера и отпечаток файла: если обновление заменит server.ps1, сервер перезапустится сам
+$ServerVersion = '?'
+try { $ServerVersion = (Get-Content -LiteralPath (Join-Path $AppDir 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json).v } catch {}
+$ServerHash = ''
+try { $ServerHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash } catch {}
+$script:updJob = $null
+$script:restart = $false
 
 function Write-Info([string]$text) { Write-Host ('[{0:HH:mm:ss}] {1}' -f (Get-Date), $text) }
 
@@ -51,7 +58,7 @@ try {
   if ($r.Content -match 'svet-i-set') {
     # сервер уже работает: просим его проверить обновления и просто открываем окно
     try { Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/update" -TimeoutSec 2 | Out-Null } catch {}
-    Open-AppWindow "http://localhost:$PreferredPort/"
+    if (-not $NoBrowser) { Open-AppWindow "http://localhost:$PreferredPort/" }
     exit
   }
 } catch {}
@@ -64,7 +71,7 @@ $script:lastUpdateStart = [DateTime]::MinValue
 function Start-AppUpdate {
   if (([DateTime]::Now - $script:lastUpdateStart).TotalSeconds -lt 30) { return }
   $script:lastUpdateStart = [DateTime]::Now
-  Start-Job -ArgumentList $RepoZip, $AppDir, $LogFile -ScriptBlock {
+  $script:updJob = Start-Job -ArgumentList $RepoZip, $AppDir, $LogFile -ScriptBlock {
     param($zipUrl, $dir, $log)
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
     try {
@@ -86,11 +93,21 @@ function Start-AppUpdate {
     } catch {
       Add-Content -LiteralPath $log -Encoding UTF8 -Value ($stamp + ' · ошибка: ' + $_.Exception.Message)
     }
-  } | Out-Null
+  }
+}
+
+# Обновление закончилось и server.ps1 изменился — пора перезапуститься новой версией.
+function Test-ServerUpdated {
+  if (-not $script:updJob -or $script:updJob.State -eq 'Running') { return $false }
+  try { Remove-Job -Job $script:updJob -Force } catch {}
+  $script:updJob = $null
+  $h = ''
+  try { $h = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash } catch { return $false }
+  return [bool]($ServerHash -and $h -and $h -ne $ServerHash)
 }
 Start-AppUpdate
 
-# ---------- ярлыки: имя «На связи» и запуск без чёрного окна ----------
+# ---------- ярлыки: имя InTouch и запуск без чёрного окна ----------
 function Update-Shortcuts {
   try {
     $shell = New-Object -ComObject WScript.Shell
@@ -99,10 +116,12 @@ function Update-Shortcuts {
     $useVbs = (Test-Path -LiteralPath $vbs) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\vbscript.dll'))
     foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
       if (-not $dir) { continue }
-      $old = Join-Path $dir 'Свет и Сеть.lnk'
+      $olds = @((Join-Path $dir 'Свет и Сеть.lnk'), (Join-Path $dir 'На связи.lnk'))
       $new = Join-Path $dir ($AppName + '.lnk')
       # если ярлык удалили сами — не возвращаем его
-      if (-not ((Test-Path -LiteralPath $old) -or (Test-Path -LiteralPath $new))) { continue }
+      $had = Test-Path -LiteralPath $new
+      foreach ($o in $olds) { if (Test-Path -LiteralPath $o) { $had = $true } }
+      if (-not $had) { continue }
       $lnk = $shell.CreateShortcut($new)
       if ($useVbs) {
         $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
@@ -116,7 +135,7 @@ function Update-Shortcuts {
       $lnk.WindowStyle = 7
       $lnk.Description = $AppName + ': интернет, свет и нагрузка на сеть'
       $lnk.Save()
-      if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+      foreach ($o in $olds) { if (Test-Path -LiteralPath $o) { Remove-Item -LiteralPath $o -Force } }
     }
   } catch {}
 }
@@ -157,10 +176,15 @@ function Get-NetLoad {
       if ($g) { $gw = $g.Address.ToString() }
     } catch {}
     $virtual = $ni.Description -match 'Virtual|VMware|VirtualBox|Hyper-V|TAP-|Npcap|Bluetooth|Loopback|WAN Miniport|Teredo|vEthernet|Wintun|WireGuard'
+    $ip = $null
+    try {
+      $ua = $ni.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
+      if ($ua) { $ip = $ua.Address.ToString() }
+    } catch {}
     $list += [pscustomobject]@{
       name = $ni.Name; desc = $ni.Description; kind = $kind
       rx = [math]::Round($rxRate); tx = [math]::Round($txRate)
-      speed = [double]$ni.Speed; gw = $gw; virtual = [bool]$virtual
+      speed = [double]$ni.Speed; gw = $gw; virtual = [bool]$virtual; ip = $ip
     }
   }
   return ,$list
@@ -305,8 +329,12 @@ function Get-Stats {
   $gwStats = Get-ProbeStats 'gw'
   $gwPing = $null
   if ($gwStats) { $gwPing = $gwStats.last }
+  $localIp = $null
+  if ($top) { $localIp = $top.ip }
   return [ordered]@{
     app = 'svet-i-set'
+    sv = $ServerVersion
+    localIp = $localIp
     t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     rx = [math]::Round($rx)
     tx = [math]::Round($tx)
@@ -442,21 +470,56 @@ function Get-WifiScan {
 }
 
 # ---------- программы с открытыми соединениями ----------
+try { Add-Type -AssemblyName System.Drawing } catch {}
+$script:appPaths = @{}
+$script:iconCache = @{}
+
 function Get-NetApps {
   $res = @()
   try {
-    $names = @{}
-    foreach ($p in Get-Process) { $names[$p.Id] = $p.ProcessName }
+    $procs = @{}
+    foreach ($p in Get-Process) { $procs[$p.Id] = $p }
     $conns = Get-NetTCPConnection -State Established -ErrorAction Stop |
       Where-Object { $_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0)' }
     $groups = $conns | ForEach-Object {
-      $n = $names[[int]$_.OwningProcess]
-      if (-not $n) { $n = 'Система' }
-      $n
-    } | Group-Object | Sort-Object Count -Descending | Select-Object -First 10
-    foreach ($g in $groups) { $res += [pscustomobject]@{ name = $g.Name; count = $g.Count } }
+      $pp = $procs[[int]$_.OwningProcess]
+      if ($pp) { $pp.ProcessName } else { 'Система' }
+    } | Group-Object | Sort-Object Count -Descending | Select-Object -First 12
+    foreach ($g in $groups) {
+      $title = $null
+      $path = $null
+      $pp = $procs.Values | Where-Object { $_.ProcessName -eq $g.Name } | Select-Object -First 1
+      if ($pp) {
+        try { $path = $pp.Path } catch {}
+        try { $title = $pp.Description } catch {}
+      }
+      if ($path) { $script:appPaths[$g.Name.ToLowerInvariant()] = $path }
+      $res += [pscustomobject]@{ name = $g.Name; title = $title; count = $g.Count; icon = [bool]$path }
+    }
   } catch {}
   return ,$res
+}
+
+# Иконка программы из её .exe — в PNG
+function Get-AppIcon([string]$name) {
+  $key = ([string]$name).ToLowerInvariant()
+  if ($script:iconCache.ContainsKey($key)) { return $script:iconCache[$key] }
+  $bytes = $null
+  $path = $script:appPaths[$key]
+  if ($path) {
+    try {
+      $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($path)
+      if ($ico) {
+        $bmp = $ico.ToBitmap()
+        $ms = New-Object System.IO.MemoryStream
+        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bytes = $ms.ToArray()
+        $ms.Dispose(); $bmp.Dispose(); $ico.Dispose()
+      }
+    } catch {}
+  }
+  $script:iconCache[$key] = $bytes
+  return $bytes
 }
 
 # ---------- HTTP ----------
@@ -492,7 +555,12 @@ $script:byeAt = $null
 function Invoke-Request($ctx) {
   $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
   switch ($path) {
-    '/api/ping' { Send-Json $ctx ([ordered]@{ app = 'svet-i-set'; v = 1 }); return }
+    '/api/ping' { Send-Json $ctx ([ordered]@{ app = 'svet-i-set'; v = 1; sv = $ServerVersion }); return }
+    '/api/appicon' {
+      $b = Get-AppIcon ([string]$ctx.Request.QueryString['n'])
+      if ($b) { Send-Bytes $ctx $b 'image/png' } else { Send-Text $ctx 'нет иконки' 404 }
+      return
+    }
     '/api/update' { Start-AppUpdate; Send-Json $ctx ([ordered]@{ started = $true }); return }
     '/api/bye' {
       # окно закрыли; если за 8 секунд никто не пришёл (это была не перезагрузка) — выключаемся
@@ -546,12 +614,11 @@ if (-not $listener) {
 
 $url = "http://localhost:$port/"
 Write-Host ''
-Write-Host '  На связи — сервер запущен' -ForegroundColor Yellow
-Write-Host "  Адрес: $url"
-Write-Host '  Это окно можно свернуть. Чтобы остановить сервер, закрой его.'
-Write-Host '  Когда окно приложения закрыто, сервер сам выключится через 3 минуты.'
+Write-Host '  InTouch — сервер запущен' -ForegroundColor Yellow
+Write-Host "  Адрес: $url, версия $ServerVersion"
+Write-Host '  Когда окно приложения закрыто, сервер выключается сам.'
 Write-Host ''
-Open-AppWindow $url
+if (-not $NoBrowser) { Open-AppWindow $url }
 
 $lastHit = Get-Date
 $lastUpdate = Get-Date
@@ -562,7 +629,9 @@ try {
     while (-not $task.Wait(1000)) {
       if (((Get-Date) - $lastHit).TotalSeconds -gt $IdleLimitSec) { $idle = $true; break }
       if ($script:byeAt -and (Get-Date) -gt $script:byeAt) { $idle = $true; break }
+      if (Test-ServerUpdated) { $script:restart = $true; break }
     }
+    if ($script:restart) { Write-Info 'Скачана новая версия сервера — перезапускаюсь.'; break }
     if ($idle) { Write-Info 'Окно приложения закрыто — выключаюсь.'; break }
     # раз в час проверяем, не вышла ли новая версия (приложение само предложит обновиться)
     if (((Get-Date) - $lastUpdate).TotalHours -ge 1) { $lastUpdate = Get-Date; Start-AppUpdate }
@@ -570,10 +639,28 @@ try {
     $lastHit = Get-Date
     if ($ctx.Request.Url.AbsolutePath -ne '/api/bye') { $script:byeAt = $null }
     try { Invoke-Request $ctx } catch {
-      try { $ctx.Response.StatusCode = 500; $ctx.Response.Close() } catch {}
+      # отдаём причину ошибки, чтобы приложение могло её показать
+      $msg = $_.Exception.Message
+      try {
+        Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject ([ordered]@{ error = $msg }) -Compress))) 'application/json; charset=utf-8' 500
+      } catch {
+        try { $ctx.Response.StatusCode = 500; $ctx.Response.Close() } catch {}
+      }
     }
+    if (Test-ServerUpdated) { $script:restart = $true; Write-Info 'Скачана новая версия сервера — перезапускаюсь.'; break }
   }
   if ($script:stopRequested) { Write-Info 'Сервер остановлен из приложения.' }
 } finally {
   try { $listener.Stop(); $listener.Close() } catch {}
+}
+
+# Перезапуск новой версией без нового окна: открытое окно приложения само переподключится.
+if ($script:restart) {
+  Start-Sleep -Milliseconds 300
+  $vbs = Join-Path $PSScriptRoot 'launch.vbs'
+  if ((Test-Path -LiteralPath $vbs) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\vbscript.dll'))) {
+    Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList @(('"' + $vbs + '"'), '/nobrowser')
+  } else {
+    Start-Process -FilePath (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $PSCommandPath + '"'), '-Hidden', '-NoBrowser')
+  }
 }

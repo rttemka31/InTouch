@@ -1,6 +1,7 @@
 // Раздел «Главная»: все главные цифры в одном месте крупными плитками.
 // Нажатие на плитку открывает подробный раздел.
-import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed } from './util.js';
+import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast } from './util.js';
+import { ipInfo, maskIp } from './ip.js';
 import { net, downtime, connInfo, qualityWord, runSpeedTest, isSpeedBusy, stability, stabilityWord } from './net.js';
 import { power, summary as powerSummary, upsSummary } from './power.js';
 import { diag } from './diag.js';
@@ -21,6 +22,7 @@ const TILES = [
   { id: 'plan', go: 'plan', label: '🗓️ График' },
   { id: 'day', go: 'net', label: '📅 За сутки' },
   { id: 'diag', go: 'net', label: '🩺 Где поломка' },
+  { id: 'ip', go: '', label: '🌍 IP-адрес' },
   { id: 'ups', go: 'power', label: '🔋 ИБП', hide: true },
   { id: 'lan', go: 'net', label: '👥 Кто в сети', pc: true },
   { id: 'gw', go: 'net', label: '🏠 Пинг до роутера', pc: true },
@@ -178,12 +180,33 @@ export function render() {
     set('lan', lan.devices.length + unit('устр.'), 'сейчас в сети ' + on);
   } else if (d) set('lan', lan.scanning ? 'Ищу…' : '—', 'открой «Сеть», чтобы найти');
 
+  // IP-адрес: внешний (и локальный на компьютере), можно скрыть в настройках
+  const shownIp = settings.hideIp && Date.now() > revealUntil ? maskIp(ipInfo.ip) : ipInfo.ip;
+  const ipSub = [ipInfo.org, d && d.localIp ? 'в сети ' + (settings.hideIp && Date.now() > revealUntil ? maskIp(d.localIp) : d.localIp) : '']
+    .filter(Boolean).join(' · ');
+  if (ipInfo.ip) {
+    const changed = ipInfo.changedAt && now - ipInfo.changedAt < 864e5 ? ' · сменился ' + fmtDurShort(now - ipInfo.changedAt) + ' назад' : '';
+    set('ip', `<span class="ip-v">${shownIp}</span>`, (ipSub || (settings.hideIp ? 'нажми, чтобы показать' : 'нажми, чтобы скопировать')) + changed);
+  } else set('ip', ipInfo.error ? 'нет' : '…', ipInfo.error ? 'не получилось узнать' : 'узнаю адрес');
+
   // пропадания за сутки
   const dn = downtime(net.log, now - 864e5, now);
   const dp = downtime(power.log, now - 864e5, now);
   set('day', `${dn.count}${unit('сеть')} · ${dp.count}${unit('свет')}`,
     (dn.total ? 'без сети ' + fmtDurShort(dn.total) : 'сеть без перебоев') + (dp.total ? ' · без света ' + fmtDurShort(dp.total) : ''),
     dn.count + dp.count ? 'warn' : '');
+}
+
+let revealUntil = 0;
+function ipClick() {
+  if (!ipInfo.ip) return;
+  if (settings.hideIp && Date.now() > revealUntil) {
+    revealUntil = Date.now() + 10e3;
+    toast('IP показан на 10 секунд');
+  } else {
+    try { navigator.clipboard.writeText(ipInfo.ip); toast('IP скопирован: ' + ipInfo.ip); } catch (e) { /* без буфера обмена */ }
+  }
+  render();
 }
 
 export function init() {
@@ -194,13 +217,16 @@ export function init() {
       setTimeout(render, 50);
       return;
     }
+    if (e.target.closest('#t-ip')) { ipClick(); return; }
     const tile = e.target.closest('.tile[data-go]');
-    if (tile) emit('go', tile.dataset.go);
+    if (tile && tile.dataset.go) emit('go', tile.dataset.go);
   });
   $('#homeGrid').addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tile[data-go]')) { e.preventDefault(); emit('go', e.target.dataset.go); }
   });
   on('tab', t => { if (t === 'home') render(); });
+  on('ip', render);
+  on('settings', render);
   setInterval(() => { if (!document.hidden) render(); }, 1000);
   render();
 }

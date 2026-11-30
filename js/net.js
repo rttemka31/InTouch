@@ -309,7 +309,10 @@ export function render() {
     const lastT = net.samples.length ? net.samples[net.samples.length - 1].t : 0;
     if (lastT !== drawnT) {
       drawnT = lastT;
-      lineChart($('#pingChart'), net.samples, { floor0: true, step: 5, axis: $('#pingAxis'), empty: 'Собираю данные…' });
+      lineChart($('#pingChart'), net.samples, {
+        floor0: true, step: 5, axis: $('#pingAxis'), empty: 'Собираю данные…',
+        tip: i => { const p = net.samples[i]; return `<b>${p.v == null ? 'нет интернета' : p.v + ' мс'}</b><span>${fmtDayTime(p.t)}</span>`; },
+      });
     }
     renderLog();
   }

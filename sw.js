@@ -1,9 +1,9 @@
 // Офлайн-режим: храним файлы приложения в кэше телефона.
-const CACHE = 'svet-i-set-v7';
+const CACHE = 'svet-i-set-v8';
 const FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/chart.js', 'js/net.js', 'js/power.js',
-  'js/schedule.js', 'js/game.js', 'js/game-data.js', 'js/pc.js', 'js/home.js', 'js/diag.js', 'js/hours.js', 'js/lan.js', 'js/official.js',
+  'js/schedule.js', 'js/game.js', 'js/game-data.js', 'js/pc.js', 'js/home.js', 'js/diag.js', 'js/hours.js', 'js/lan.js', 'js/official.js', 'js/ip.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/badge-96.png',
 ];
 

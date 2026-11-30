@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>На связи</title>
+<title>InTouch</title>
 <meta name="description" content="Слежу за интернетом и светом, напоминаю про отключения, а пока света нет — играем в генератор.">
 <meta name="theme-color" content="#11141a">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">⚡</span>На связи</div>
+  <div class="brand"><span class="logo" aria-hidden="true">⚡</span>InTouch</div>
   <div class="pills">
     <button class="pill load" id="pillLoad" data-go="home" hidden><span></span></button>
     <button class="pill" id="pillNet" data-go="net"><i class="dot"></i><span>Сеть…</span></button>
@@ -30,7 +30,7 @@
   <!-- ================= ГЛАВНАЯ ================= -->
   <section class="tab active" id="tab-home" aria-label="Главное">
     <div class="home-head">
-      <h2>Всё главное</h2>
+      <h2>🏠 Всё главное</h2>
       <span class="hint" id="homeHint">Нажми на плитку, чтобы открыть подробности.</span>
     </div>
     <div class="home-grid" id="homeGrid"></div>
@@ -84,7 +84,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
+      <div class="card-h"><h2>📈 Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
       <div class="chart-box">
         <div class="chart-scroll"><canvas class="chart" id="pingChart" aria-label="График пинга"></canvas></div>
         <div class="chart-axis" id="pingAxis"></div>
@@ -100,13 +100,13 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Скорость</h2></div>
+      <div class="card-h"><h2>🚀 Скорость</h2></div>
       <div class="speed">
         <div class="speed-v"><span id="spDown">—</span><small>Мбит/с ↓ загрузка</small></div>
         <div class="speed-v"><span id="spUp">—</span><small>Мбит/с ↑ отдача</small></div>
       </div>
       <button class="btn wide" id="spStart">Измерить скорость</button>
-      <label class="row-field auto-row">🤖 Мерить автоматически
+      <label class="row-field auto-row">Мерить автоматически
         <select id="autoSpeed">
           <option value="0">выкл</option>
           <option value="30">раз в 30 мин</option>
@@ -122,7 +122,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Пропадания интернета</h2></div>
+      <div class="card-h"><h2>📵 Пропадания интернета</h2></div>
       <div class="stats" id="netStats"></div>
       <ul class="list" id="netLog"></ul>
       <details class="more" id="netMore" hidden>
@@ -178,7 +178,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Без света</h2></div>
+      <div class="card-h"><h2>🕯️ Без света</h2></div>
       <div class="stats" id="powStats"></div>
       <div class="bars-scroll" id="powBarsScroll"><div class="bars" id="powBars"></div></div>
       <p class="hint">← Листай: здесь последние 30 дней.</p>
@@ -191,7 +191,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Журнал отключений</h2></div>
+      <div class="card-h"><h2>📒 Журнал отключений</h2></div>
       <ul class="list" id="powLog"></ul>
       <details class="more" id="powMore" hidden>
         <summary>Показать все</summary>
@@ -249,7 +249,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Мой график</h2></div>
+      <div class="card-h"><h2>✏️ Мой график</h2></div>
       <ul class="list" id="schedList"></ul>
       <button class="btn wide" id="schedAddBtn">＋ Добавить отключение</button>
       <form id="schedForm" class="sched-form" autocomplete="off" hidden>
@@ -270,7 +270,7 @@
         </div>
       </form>
       <div class="divider"></div>
-      <label class="row-field">🔔 Напоминать за
+      <label class="row-field">Напоминать за
         <select id="remindSel">
           <option value="15">15 мин</option>
           <option value="30">30 мин</option>
@@ -282,14 +282,14 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Чек-лист перед отключением</h2><span class="badge" id="checkCount"></span></div>
+      <div class="card-h"><h2>✅ Чек-лист перед отключением</h2><span class="badge" id="checkCount"></span></div>
       <ul class="checklist" id="checkList"></ul>
       <button class="btn ghost small reset-btn" id="checkReset" hidden>Снять все отметки</button>
       <form class="inline-form" id="checkForm" autocomplete="off">
         <input type="text" id="checkInput" placeholder="Свой пункт…" maxlength="80" aria-label="Новый пункт">
         <button class="btn" type="submit" aria-label="Добавить пункт">＋</button>
       </form>
-      <label class="switch"><input type="checkbox" id="checkAuto"><span>🤖 Снимать отметки сам, когда отключение закончилось</span></label>
+      <label class="switch"><input type="checkbox" id="checkAuto"><span>Снимать отметки сам, когда отключение закончилось</span></label>
     </div>
   </section>
 
@@ -324,12 +324,12 @@
       <div class="goal-bar"><i id="gGoalBar"></i></div>
       <div class="goal-info" id="gGoalInfo"></div>
       <button class="btn wide" id="gGoalBtn">Включить</button>
-      <label class="switch"><input type="checkbox" id="gAuto"><span>🤖 Включать сам, когда хватит энергии</span></label>
+      <label class="switch"><input type="checkbox" id="gAuto"><span>Включать сам, когда хватит энергии</span></label>
     </div>
 
     </div>
     <div class="game-right">
-    <h3 class="sub-h">Генераторы <small>сами добывают энергию</small></h3>
+    <h3 class="sub-h">⚙️ Генераторы <small>сами добывают энергию</small></h3>
     <ul class="shop" id="gShop"></ul>
 
     <div class="card game-foot">
@@ -342,20 +342,20 @@
   <!-- ================= ЕЩЁ ================= -->
   <section class="tab" id="tab-more" aria-label="Настройки">
     <div class="card" id="installCard" hidden>
-      <div class="card-h"><h2 data-desk="Установить как программу">Установить на телефон</h2></div>
+      <div class="card-h"><h2 data-desk="📲 Установить как программу">📲 Установить на телефон</h2></div>
       <p class="hint first" data-desk="Приложение откроется в отдельном окне, как обычная программа.">Иконка появится на главном экране, работает без интернета.</p>
       <button class="btn wide" id="installBtn">📲 Установить</button>
     </div>
 
     <div class="card" id="pcInstallCard" hidden>
       <div class="card-h"><h2>💻 Для компьютера с Windows</h2></div>
-      <p class="hint first">Скачай установщик и запусти один раз. На рабочем столе появится иконка «На связи», а в разделе «Сеть» — живая нагрузка на сеть компьютера, сигнал Wi-Fi и пинг до роутера.</p>
-      <a class="btn wide" id="pcInstallBtn" href="windows/install.bat" download="Установить На связи.bat">⬇️ Скачать установщик</a>
+      <p class="hint first">Скачай установщик и запусти один раз. На рабочем столе появится иконка InTouch, а в разделе «Сеть» — живая нагрузка на сеть компьютера, сигнал Wi-Fi и пинг до роутера.</p>
+      <a class="btn wide" id="pcInstallBtn" href="windows/install.bat" download="Установить InTouch.bat">⬇️ Скачать установщик</a>
       <p class="hint">Если Windows покажет синее окно «Система Windows защитила ваш компьютер», нажми «Подробнее» → «Выполнить в любом случае».</p>
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Оформление</h2></div>
+      <div class="card-h"><h2>🎨 Оформление</h2></div>
       <div class="seg" id="themeSeg">
         <button data-theme="auto">Авто</button>
         <button data-theme="light">Светлая</button>
@@ -364,16 +364,17 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Сигналы</h2></div>
+      <div class="card-h"><h2>🔔 Сигналы</h2></div>
       <label class="switch"><input type="checkbox" id="optSound"><span>Звук</span></label>
       <label class="switch"><input type="checkbox" id="optVibro"><span>Вибрация</span></label>
       <label class="switch"><input type="checkbox" id="optNotif"><span data-desk="Уведомления Windows">Уведомления на телефоне</span></label>
-      <label class="switch"><input type="checkbox" id="optSlow"><span>🐢 Сказать, если интернет тормозит</span></label>
+      <label class="switch"><input type="checkbox" id="optSlow"><span>Сказать, если интернет тормозит</span></label>
       <button class="btn ghost small" id="testAlert">Проверить сигнал</button>
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Интернет</h2></div>
+      <div class="card-h"><h2>🌐 Интернет</h2></div>
+      <label class="switch"><input type="checkbox" id="optHideIp"><span>Скрывать IP-адрес на «Главной»</span></label>
       <label class="row-field">Проверять каждые
         <select id="optInterval">
           <option value="5">5 секунд</option>
@@ -385,7 +386,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Норма напряжения</h2></div>
+      <div class="card-h"><h2>⚡ Норма напряжения</h2></div>
       <div class="time-row">
         <label>от <input type="number" inputmode="numeric" id="optVMin" min="100" max="240"> В</label>
         <label>до <input type="number" inputmode="numeric" id="optVMax" min="200" max="300"> В</label>
@@ -394,7 +395,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Данные</h2></div>
+      <div class="card-h"><h2>💾 Данные</h2></div>
       <p class="hint first" data-desk="Всё хранится только на этом компьютере. Иногда сохраняй копию, чтобы ничего не потерять.">Всё хранится только в этом телефоне. Иногда сохраняй копию, чтобы ничего не потерять.</p>
       <div class="btn-row">
         <button class="btn ghost" id="exportBtn">💾 Сохранить копию</button>
@@ -406,7 +407,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h2>Помощь</h2></div>
+      <div class="card-h"><h2>❓ Помощь</h2></div>
       <button class="btn ghost wide" id="helpBtn">👋 Как пользоваться</button>
       <button class="btn ghost wide" id="updCheck">🔄 Проверить обновления</button>
       <p class="hint" id="updLog"></p>

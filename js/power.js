@@ -249,7 +249,8 @@ function renderStats() {
   const html = days.map(d => {
     const dt = new Date(d.s);
     const label = d.s === today ? 'сег' : WEEKDAYS[dt.getDay()];
-    return `<div class="bar${d.s === today ? ' today' : ''}"><b>${shortDur(d.d)}</b><i class="${d.d ? '' : 'zero'}" style="height:${Math.max(2, (d.d / max) * 80)}%"></i>` +
+    const tip = `${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}: ${d.d ? 'без света ' + fmtDur(d.d) : 'свет был весь день'}`;
+    return `<div class="bar${d.s === today ? ' today' : ''}" title="${tip}"><b>${shortDur(d.d)}</b><i class="${d.d ? '' : 'zero'}" style="height:${Math.max(2, (d.d / max) * 80)}%"></i>` +
       `<small>${label}<br>${dt.getDate()}</small></div>`;
   }).join('');
   const bars = $('#powBars');
@@ -290,7 +291,13 @@ function renderVolts() {
   } else box.innerHTML = '';
   const now = Date.now();
   const week = vs.filter(p => p.t > now - 7 * 864e5);
-  if ($('#voltCard').open) lineChart($('#voltChart'), vs.slice(-150), { band: [settings.vMin, settings.vMax], dots: true, step: 26, axis: $('#voltAxis'), empty: 'Запиши первое значение' });
+  const shown = vs.slice(-150);
+  if ($('#voltCard').open) {
+    lineChart($('#voltChart'), shown, {
+      band: [settings.vMin, settings.vMax], dots: true, step: 26, axis: $('#voltAxis'), empty: 'Запиши первое значение',
+      tip: i => { const p = shown[i]; const l = voltLevel(p.v); return `<b>${String(p.v).replace('.', ',')} В</b><span>${l.txt.toLowerCase()} · ${fmtDayTime(p.t)}</span>`; },
+    });
+  }
   if (week.length) {
     const arr = week.map(p => p.v);
     const avg = arr.reduce((a, b) => a + b, 0) / arr.length;

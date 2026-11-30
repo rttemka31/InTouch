@@ -1,8 +1,8 @@
-// Только на компьютере через иконку «На связи»:
+// Только на компьютере через иконку InTouch:
 // кто подключён к домашней сети и какие Wi-Fi сети вокруг (и на каком канале свободнее).
-import { $, esc, on, toast, isPcServer, fmtDurShort } from './util.js';
+import { $, esc, on, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
 
-export const lan = { devices: null, scanning: false, at: 0, wifi: null, wifiAt: 0, wifiBusy: false };
+export const lan = { devices: null, scanning: false, at: 0, wifi: null, wifiAt: 0, wifiBusy: false, err: '', wifiErr: '' };
 
 // ---------- устройства ----------
 const randomMac = mac => /^[0-9a-f]([26ae])/i.test(String(mac).replace(/[^0-9a-f]/gi, ''));
@@ -30,12 +30,15 @@ export async function scanDevices(manual = false) {
   lan.scanning = true;
   renderDevices();
   try {
-    const d = await (await fetch('api/devices', { cache: 'no-store' })).json();
+    const d = await apiGet('api/devices');
+    if (d.error === 'no-network') throw new Error('компьютер не подключён к домашней сети');
     lan.devices = d.devices || [];
     lan.at = Date.now();
+    lan.err = '';
     if (manual) toast(`Нашёл устройств в сети: ${lan.devices.length}`);
   } catch (e) {
-    if (manual) toast('Не получилось просканировать сеть');
+    lan.err = errText(e);
+    if (manual) toast(lan.err, 6000);
   }
   lan.scanning = false;
   renderDevices();
@@ -47,7 +50,7 @@ function renderDevices() {
   btn.textContent = lan.scanning ? 'Ищу…' : 'Обновить';
   const list = $('#lanList');
   if (!lan.devices) {
-    list.innerHTML = `<li class="empty">${lan.scanning ? 'Ищу устройства в сети, это займёт пару секунд…' : 'Нажми «Обновить»'}</li>`;
+    list.innerHTML = `<li class="empty">${lan.scanning ? 'Ищу устройства в сети, это займёт пару секунд…' : esc(lan.err || 'Нажми «Обновить»')}</li>`;
     $('#lanCount').textContent = '';
     return;
   }
@@ -77,10 +80,12 @@ export async function scanWifi(manual = false) {
   lan.wifiBusy = true;
   renderWifi();
   try {
-    lan.wifi = await (await fetch('api/wifi-scan', { cache: 'no-store' })).json();
+    lan.wifi = await apiGet('api/wifi-scan');
     lan.wifiAt = Date.now();
+    lan.wifiErr = '';
   } catch (e) {
-    if (manual) toast('Не получилось получить список сетей');
+    lan.wifiErr = errText(e);
+    if (manual) toast(lan.wifiErr, 6000);
   }
   lan.wifiBusy = false;
   renderWifi();
@@ -129,7 +134,7 @@ function renderWifi() {
   btn.disabled = lan.wifiBusy;
   btn.textContent = lan.wifiBusy ? 'Ищу…' : 'Обновить';
   const w = lan.wifi;
-  if (!w) { $('#wifiBody').innerHTML = `<p class="hint first">${lan.wifiBusy ? 'Ищу сети вокруг…' : 'Нажми «Обновить»'}</p>`; return; }
+  if (!w) { $('#wifiBody').innerHTML = `<p class="hint first">${lan.wifiBusy ? 'Ищу сети вокруг…' : esc(lan.wifiErr || 'Нажми «Обновить»')}</p>`; return; }
   if (w.error === 'location') {
     $('#wifiBody').innerHTML = '<p class="hint first">Windows скрывает список сетей. Включи «Параметры → Конфиденциальность → Расположение» и нажми «Обновить».</p>';
     return;

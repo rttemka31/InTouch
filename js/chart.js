@@ -2,6 +2,50 @@
 // Точки идут через равные промежутки; подписи оси Y закреплены слева.
 import { cssVar, fmtTime, fmtDay, dayStart } from './util.js';
 
+// ---------- подсказка при наведении (или касании) ----------
+let tipEl = null, dotEl = null, tipTimer = null;
+function tipNodes() {
+  if (!tipEl) {
+    tipEl = document.createElement('div');
+    tipEl.className = 'chart-tip';
+    dotEl = document.createElement('div');
+    dotEl.className = 'chart-dot';
+    document.body.append(tipEl, dotEl);
+  }
+  return [tipEl, dotEl];
+}
+function hideTip() { if (tipEl) { tipEl.classList.remove('show'); dotEl.classList.remove('show'); } }
+
+function bindTip(canvas) {
+  const move = e => {
+    const m = canvas._tip;
+    if (!m || !m.n) { hideTip(); return; }
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < m.n; i++) { const d = Math.abs(m.x(i) - x); if (d < bd) { bd = d; best = i; } }
+    if (bd > Math.max(24, m.dx)) { hideTip(); return; }
+    const p = m.pts[best];
+    const [tip, dot] = tipNodes();
+    tip.innerHTML = m.tip ? m.tip(best) : `<b>${p.v == null ? '—' : Math.round(p.v * 10) / 10}</b><span>${fmtTime(p.t)}</span>`;
+    const px = r.left + m.x(best);
+    const py = r.top + (p.v != null ? m.y(p.v) : m.h / 2);
+    tip.style.left = Math.min(window.innerWidth - 90, Math.max(90, px)) + 'px';
+    tip.style.top = py + 'px';
+    tip.classList.add('show');
+    dot.style.left = px + 'px';
+    dot.style.top = py + 'px';
+    dot.style.background = p.v == null ? cssVar('--bad') : m.color;
+    dot.classList.add('show');
+    clearTimeout(tipTimer);
+    if (e.pointerType !== 'mouse') tipTimer = setTimeout(hideTip, 2500);
+  };
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerdown', move);
+  canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+  canvas.parentElement.addEventListener('scroll', hideTip, { passive: true });
+}
+
 const PAD_L = 40, PAD_R = 10, PAD_T = 8, PAD_B = 22;
 
 export function lineChart(canvas, pts, opt = {}) {
@@ -117,5 +161,8 @@ export function lineChart(canvas, pts, opt = {}) {
     opt.axis.innerHTML = n ? ticks.map(t => `<span style="top:${t.y}px">${fmt(t.v)}</span>`).join('') : '';
   }
   canvas.dataset.drawn = '1';
+  // данные для подсказки при наведении
+  canvas._tip = { n, pts, x: tx, y: ty, h, dx, tip: opt.tip, color };
+  if (!canvas._tipBound) { bindTip(canvas); canvas._tipBound = true; }
   if (atEnd) box.scrollLeft = box.scrollWidth;
 }

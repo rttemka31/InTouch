@@ -116,6 +116,21 @@ export const fmtSpeed = v => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).re
 export const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 export const isPcServer = ['localhost', '127.0.0.1'].includes(location.hostname);
 
+// Запрос к серверу на компьютере. Ошибка содержит понятную причину:
+// 'old' — сервер старой версии и не знает этот адрес.
+export async function apiGet(path) {
+  let r;
+  try { r = await fetch(path, { cache: 'no-store' }); } catch (e) { throw new Error('сервер не отвечает'); }
+  let d = null;
+  try { d = await r.json(); } catch (e) { /* не JSON */ }
+  if (r.status === 404) throw new Error('old');
+  if (!r.ok) throw new Error((d && d.error) || 'ошибка сервера ' + r.status);
+  if (!d) throw new Error('странный ответ сервера');
+  return d;
+}
+export const OLD_SERVER_TEXT = 'Сервер старой версии. Закрой окно InTouch и открой иконку снова — после этого всё заработает.';
+export const errText = e => (e && e.message === 'old' ? OLD_SERVER_TEXT : 'Не получилось: ' + ((e && e.message) || 'неизвестная ошибка'));
+
 // ---------- события между модулями ----------
 export const bus = new EventTarget();
 export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
@@ -125,7 +140,7 @@ export const on = (name, fn) => bus.addEventListener(name, e => fn(e.detail));
 export const settings = Object.assign({
   theme: 'auto', sound: true, vibro: true, notif: false,
   netInterval: 10, vMin: 190, vMax: 250, remindMin: 30,
-  autoSpeed: 0, slowAlert: true, checkAuto: true,
+  autoSpeed: 0, slowAlert: true, checkAuto: true, hideIp: false,
 }, load('settings', {}));
 export function saveSettings() { save('settings', settings); emit('settings'); }
 

@@ -1,7 +1,7 @@
 // «Нагрузка на сеть» компьютера. Работает, когда приложение открыто через
-// локальный сервер Windows (иконка «На связи» на рабочем столе):
+// локальный сервер Windows (иконка InTouch на рабочем столе):
 // браузер сам не видит трафик компьютера, а сервер видит.
-import { $, esc, on, emit, toast, isMobile, isPcServer } from './util.js';
+import { $, $$, esc, on, emit, toast, isMobile, isPcServer, OLD_SERVER_TEXT } from './util.js';
 import { lineChart } from './chart.js';
 import { net, setPcProbe } from './net.js';
 
@@ -12,7 +12,7 @@ const APP_NAMES = {
   chrome: 'Google Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', opera: 'Opera', browser: 'Яндекс Браузер',
   telegram: 'Telegram', steam: 'Steam', steamwebhelper: 'Steam', discord: 'Discord', svchost: 'Службы Windows',
   onedrive: 'OneDrive', teams: 'Teams', 'ms-teams': 'Teams', zoom: 'Zoom', qbittorrent: 'qBittorrent',
-  utorrent: 'uTorrent', epicgameslauncher: 'Epic Games', powershell: 'На связи (сервер)', spotify: 'Spotify',
+  utorrent: 'uTorrent', epicgameslauncher: 'Epic Games', powershell: 'InTouch (сервер)', spotify: 'Spotify',
   whatsapp: 'WhatsApp', viber: 'Viber', skype: 'Skype', searchhost: 'Поиск Windows', system: 'Система',
 };
 
@@ -31,6 +31,9 @@ async function poll() {
     if (d.app !== 'svet-i-set') throw new Error('not ours');
     pc.fails = 0;
     if (!pc.on) { pc.on = true; $('#pcCard').hidden = false; }
+    // сервер без номера версии — старый: новые функции заработают после перезапуска
+    pc.oldServer = !d.sv;
+    if (pc.oldServer && !pc.oldWarned) { pc.oldWarned = true; toast(OLD_SERVER_TEXT, 9000); }
     pc.last = d;
     const t = Date.now();
     pc.rx.push({ t, v: mbit(d.rx) });
@@ -46,7 +49,7 @@ async function poll() {
     render();
   } catch (e) {
     pc.fails++;
-    if (pc.on && pc.fails >= 3) { renderDown('Сервер не отвечает. Запусти иконку «На связи» на рабочем столе.'); $('#pillLoad').hidden = true; }
+    if (pc.on && pc.fails >= 3) { renderDown('Сервер не отвечает. Запусти иконку InTouch на рабочем столе.'); $('#pillLoad').hidden = true; }
   }
   // свёрнутое окно опрашивает редко — этого хватает, чтобы сервер не выключился
   setTimeout(poll, document.hidden ? 30e3 : 1000);
@@ -89,6 +92,7 @@ function render() {
   lineChart($('#pcChart'), pc.rx, {
     floor0: true, step: 3, axis: $('#pcAxis'), empty: 'Собираю данные…',
     timeFmt: t => new Date(t).toLocaleTimeString('ru-RU'),
+    tip: i => `<b>↓ ${fmtMbit(pc.rx[i].v)} · ↑ ${fmtMbit(pc.tx[i] ? pc.tx[i].v : 0)}</b><span>Мбит/с · ${new Date(pc.rx[i].t).toLocaleTimeString('ru-RU')}</span>`,
     extra: [{ pts: pc.tx, color: '#5aa9ff' }],
     fmt: v => (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)),
   });
@@ -115,7 +119,7 @@ function render() {
   hint.hidden = !noWifiInfo;
   if (noWifiInfo) hint.textContent = 'Windows скрывает сигнал Wi-Fi. Включи «Параметры → Конфиденциальность → Расположение», и он появится.';
 
-  $('#pcServer').textContent = 'Сервер: ' + location.host;
+  $('#pcServer').textContent = pc.oldServer ? '⚠️ ' + OLD_SERVER_TEXT : 'Сервер: ' + location.host + (d.sv ? ' · версия ' + d.sv : '');
 }
 
 function renderDown(text) {
@@ -134,13 +138,33 @@ async function loadApps() {
     const apps = d.apps || [];
     $('#pcApps').innerHTML = apps.length
       ? apps.map(x => {
-        const nice = APP_NAMES[String(x.name).toLowerCase()] || x.name;
-        return `<li><span>${esc(nice)}</span><span class="l-val">${x.count} ${plural(x.count)}</span></li>`;
+        const nice = APP_NAMES[String(x.name).toLowerCase()] || x.title || x.name;
+        const ph = placeholder(nice);
+        const icon = x.icon
+          ? `<img class="app-ic" src="api/appicon?n=${encodeURIComponent(x.name)}" alt="" data-l="${esc(ph.l)}" data-h="${ph.h}">`
+          : `<span class="app-ic ph" style="--h:${ph.h}">${esc(ph.l)}</span>`;
+        return `<li class="app">${icon}<span class="l-main">${esc(nice)}</span><span class="l-val">${x.count} ${plural(x.count)}</span></li>`;
       }).join('')
       : '<li class="empty">Нет данных</li>';
+    // иконки, которые не загрузились, заменяем заглушкой с буквой
+    $$('#pcApps img.app-ic').forEach(img => img.addEventListener('error', () => {
+      const span = document.createElement('span');
+      span.className = 'app-ic ph';
+      span.style.setProperty('--h', img.dataset.h);
+      span.textContent = img.dataset.l;
+      img.replaceWith(span);
+    }, { once: true }));
   } catch (e) {
     $('#pcApps').innerHTML = '<li class="empty">Не получилось узнать</li>';
   }
+}
+
+// Заглушка: первая буква и свой цвет для каждой программы
+function placeholder(name) {
+  const s = String(name || '?');
+  let h = 0;
+  for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return { l: s.trim().charAt(0).toUpperCase() || '?', h };
 }
 
 function plural(n) {
@@ -160,7 +184,7 @@ export function init() {
     if (!confirm('Выключить сервер? Нагрузка на сеть перестанет обновляться, пока снова не запустишь иконку.')) return;
     pc.stopped = true;
     try { await fetch('api/stop', { cache: 'no-store' }); } catch (e) { /* уже выключен */ }
-    renderDown('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку «На связи» на рабочем столе.');
+    renderDown('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку InTouch на рабочем столе.');
     pc.on = false;
     $('#pillLoad').hidden = true;
     toast('Сервер выключен');

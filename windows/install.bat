@@ -5,20 +5,20 @@ if errorlevel 1 pause
 exit /b
 #>
 
-# ---------- Установка «На связи» для Windows ----------
+# ---------- Установка InTouch для Windows ----------
 # Скачивает приложение в %LOCALAPPDATA%\SvetISet, создаёт иконку на рабочем столе
 # и в меню «Пуск», затем запускает приложение. Повторный запуск = обновление.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-try { $Host.UI.RawUI.WindowTitle = 'Установка: На связи' } catch {}
+try { $Host.UI.RawUI.WindowTitle = 'Установка: InTouch' } catch {}
 
 $RepoZip = 'https://github.com/rttemka31/Test/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
 $Dest = Join-Path $env:LOCALAPPDATA 'SvetISet'
 $App = Join-Path $Dest 'app'
 
 Write-Host ''
-Write-Host '  На связи — установка' -ForegroundColor Yellow
+Write-Host '  InTouch — установка' -ForegroundColor Yellow
 Write-Host ''
 
 try {
@@ -50,9 +50,11 @@ try {
   $shell = New-Object -ComObject WScript.Shell
   foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
     if (-not $dir) { continue }
-    $old = Join-Path $dir 'Свет и Сеть.lnk'
-    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
-    $lnk = $shell.CreateShortcut((Join-Path $dir 'На связи.lnk'))
+    foreach ($oldName in @('Свет и Сеть.lnk', 'На связи.lnk')) {
+      $old = Join-Path $dir $oldName
+      if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+    }
+    $lnk = $shell.CreateShortcut((Join-Path $dir 'InTouch.lnk'))
     if ($useVbs) {
       $lnk.TargetPath = $wscript
       $lnk.Arguments = '"' + $vbs + '"'
@@ -63,12 +65,12 @@ try {
     $lnk.WorkingDirectory = $App
     $lnk.IconLocation = $icon + ',0'
     $lnk.WindowStyle = 7
-    $lnk.Description = 'На связи: интернет, свет и нагрузка на сеть'
+    $lnk.Description = 'InTouch: интернет, свет и нагрузка на сеть'
     $lnk.Save()
   }
 
   Write-Host ''
-  Write-Host '  Готово! На рабочем столе появилась иконка «На связи».' -ForegroundColor Green
+  Write-Host '  Готово! На рабочем столе появилась иконка InTouch.' -ForegroundColor Green
   Write-Host '  Запускаю приложение, это окно закроется само...'
   if ($useVbs) { Start-Process -FilePath $wscript -ArgumentList @(('"' + $vbs + '"')) }
   else { Start-Process -FilePath $ps -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $server + '"'), '-Hidden') }

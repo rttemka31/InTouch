@@ -13,8 +13,9 @@ import * as diag from './diag.js';
 import * as hours from './hours.js';
 import * as lan from './lan.js';
 import * as official from './official.js';
+import * as ip from './ip.js';
 
-const VERSION = '1.5.0'; // должна совпадать с version.json
+const VERSION = '1.6.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
@@ -187,8 +188,9 @@ function bindSettings() {
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
-  const sound = $('#optSound'), vibro = $('#optVibro'), notif = $('#optNotif'), slow = $('#optSlow');
+  const sound = $('#optSound'), vibro = $('#optVibro'), notif = $('#optNotif'), slow = $('#optSlow'), hideIp = $('#optHideIp');
   const sync = () => {
+    hideIp.checked = settings.hideIp;
     slow.checked = settings.slowAlert;
     sound.checked = settings.sound;
     vibro.checked = settings.vibro;
@@ -202,6 +204,7 @@ function bindSettings() {
   sound.addEventListener('change', () => { settings.sound = sound.checked; saveSettings(); });
   vibro.addEventListener('change', () => { settings.vibro = vibro.checked; saveSettings(); });
   slow.addEventListener('change', () => { settings.slowAlert = slow.checked; saveSettings(); });
+  hideIp.addEventListener('change', () => { settings.hideIp = hideIp.checked; saveSettings(); });
   notif.addEventListener('change', async () => {
     if (notif.checked) await askNotify();
     else { settings.notif = false; saveSettings(); }
@@ -306,6 +309,7 @@ function start() {
   hours.init();
   lan.init();
   official.init();
+  ip.init();
   home.init();
   on('go', t => go(t));
 
