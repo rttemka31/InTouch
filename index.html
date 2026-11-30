@@ -48,7 +48,8 @@
       </div>
       <div class="kpis">
         <div class="kpi"><div class="kpi-v" id="netPing">—</div><div class="kpi-l">пинг, мс</div></div>
-        <div class="kpi"><div class="kpi-v" id="netAvg">—</div><div class="kpi-l">средний</div></div>
+        <div class="kpi"><div class="kpi-v" id="netJit">—</div><div class="kpi-l">джиттер, мс</div></div>
+        <div class="kpi"><div class="kpi-v" id="netLoss">—</div><div class="kpi-l">потери пакетов</div></div>
         <div class="kpi"><div class="kpi-v" id="netType">—</div><div class="kpi-l" id="netTypeL">связь</div></div>
       </div>
       <div class="quality" id="netQuality"></div>
@@ -77,6 +78,11 @@
       <div class="pc-foot"><span class="hint" id="pcServer"></span><button class="btn ghost small" id="pcStop">Выключить сервер</button></div>
     </div>
 
+    <div class="card" id="diagCard">
+      <div class="card-h"><h2>🩺 Где поломка</h2><button class="btn small ghost" id="diagRun">Проверить</button></div>
+      <div id="diagBody"></div>
+    </div>
+
     <div class="card">
       <div class="card-h"><h2>Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
       <div class="chart-box">
@@ -84,6 +90,13 @@
         <div class="chart-axis" id="pingAxis"></div>
       </div>
       <p class="hint" data-desk="← Листай график мышкой. Красное — интернета не было.">← Листай график пальцем. Красное — интернета не было.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>🕐 Интернет по часам</h2></div>
+      <div class="hbars" id="hourNetBars"></div>
+      <p class="hint legend"><i class="lg good"></i>быстро <i class="lg warn"></i>средне <i class="lg bad"></i>медленно · красная точка — пропадал</p>
+      <p class="hint" id="hourNetText"></p>
     </div>
 
     <div class="card">
@@ -117,6 +130,17 @@
         <ul class="list" id="netLogAll"></ul>
       </details>
     </div>
+
+    <div class="card" id="lanCard" hidden>
+      <div class="card-h"><h2>👥 Кто в сети</h2><span class="badge" id="lanCount"></span><button class="btn small ghost" id="lanScan">Обновить</button></div>
+      <ul class="list" id="lanList"></ul>
+      <p class="hint" id="lanTime"></p>
+    </div>
+
+    <div class="card" id="wifiCard" hidden>
+      <div class="card-h"><h2>📡 Соседские Wi-Fi сети</h2><button class="btn small ghost" id="wifiScan">Обновить</button></div>
+      <div id="wifiBody"></div>
+    </div>
   </section>
 
   <!-- ================= СВЕТ ================= -->
@@ -132,6 +156,12 @@
       <div class="timer" id="powTimer" hidden></div>
       <div class="btn-row" id="powActions"></div>
       <div class="battery" id="powBattery"></div>
+    </div>
+
+    <div class="card ups" id="upsCard" hidden>
+      <div class="card-h"><h2>🔋 ИБП</h2><span class="badge" id="upsName"></span></div>
+      <div class="ups-row"><div class="ups-pct" id="upsPct">—</div><div class="ups-info"><div id="upsState"></div><div class="l-sub" id="upsRun"></div></div></div>
+      <div class="load-bar"><i id="upsBar"></i></div>
     </div>
 
     <div class="card">
@@ -152,6 +182,12 @@
       <div class="stats" id="powStats"></div>
       <div class="bars-scroll" id="powBarsScroll"><div class="bars" id="powBars"></div></div>
       <p class="hint">← Листай: здесь последние 30 дней.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>🕐 Когда пропадает свет</h2></div>
+      <div class="heatmap" id="hourPowerMap"></div>
+      <p class="hint" id="hourPowerText"></p>
     </div>
 
     <div class="card">
@@ -195,6 +231,20 @@
         <div class="tl-label">Завтра</div>
         <div class="timeline" id="tlTomorrow"></div>
         <div class="tl-scale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="offCard">
+      <div class="card-h"><h2>📥 Официальный график</h2><span class="badge" id="offStatus"></span></div>
+      <p class="hint first" id="offHint"></p>
+      <div class="off-sel">
+        <select id="offRegion" aria-label="Регион"><option value="">— выбери регион —</option></select>
+        <select id="offGroup" aria-label="Очередь"><option value="">— очередь —</option></select>
+      </div>
+      <div class="off-today" id="offToday"></div>
+      <div class="btn-row">
+        <button class="btn ghost small" id="offDetect">📍 Определить регион</button>
+        <button class="btn ghost small" id="offRefresh">🔄 Обновить</button>
       </div>
     </div>
 

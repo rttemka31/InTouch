@@ -1,0 +1,144 @@
+// «Где поломка»: проверяем цепочку устройство → роутер → интернет → DNS → сервисы
+// и говорим простыми словами, где проблема.
+import { $, esc, on, emit, toast, isPcServer, fmtDurShort } from './util.js';
+import { net, stability } from './net.js';
+
+// Сайты для проверки. Достаточно любого ответа сервера, поэтому берём маленький favicon.
+const SERVICES = [
+  { id: 'google', name: 'Google', url: 'https://www.google.com/favicon.ico' },
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/favicon.ico' },
+  { id: 'telegram', name: 'Telegram', url: 'https://web.telegram.org/favicon.ico' },
+  { id: 'discord', name: 'Discord', url: 'https://discord.com/favicon.ico' },
+  { id: 'steam', name: 'Steam', url: 'https://store.steampowered.com/favicon.ico' },
+  { id: 'github', name: 'GitHub', url: 'https://github.com/favicon.ico' },
+];
+
+export const diag = { running: false, at: 0, result: null };
+
+async function reach(url, timeout = 6000) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), timeout);
+  const t0 = performance.now();
+  try {
+    await fetch(url + '?_=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    return Math.round(performance.now() - t0);
+  } catch (e) {
+    return null;
+  } finally { clearTimeout(tm); }
+}
+
+// Итог: короткое слово для «Главной», заголовок и совет.
+function verdict(r) {
+  const failed = r.services.filter(s => s.ms == null);
+  const allFail = failed.length === r.services.length;
+  const st = r.stab;
+  if (!r.online) {
+    return { key: 'device', cls: 'bad', short: 'Нет сети', title: '📵 Устройство не подключено к сети', tip: 'Проверь, включён ли Wi-Fi или мобильный интернет, или подключён ли кабель.' };
+  }
+  if (r.pc) {
+    const gw = r.pc.gw;
+    if (gw && gw.n >= 3 && gw.loss >= 60) {
+      return { key: 'router', cls: 'bad', short: 'Роутер', title: '🏠 Роутер не отвечает', tip: 'Проверь кабель или Wi-Fi до роутера и что у роутера горят индикаторы. Помогает его перезагрузка.' };
+    }
+    const inet = r.pc.inet;
+    const inetDown = inet && inet.n >= 3 && inet.loss >= 60;
+    if (allFail && inetDown) {
+      return { key: 'provider', cls: 'bad', short: 'Провайдер', title: '🌐 Роутер работает, а интернета нет', tip: 'Проблема у провайдера или роутер потерял с ним связь. Перезагрузи роутер; если не поможет — звони провайдеру.' };
+    }
+    if (!r.pc.dnsOk && !inetDown) {
+      return { key: 'dns', cls: 'bad', short: 'DNS', title: '🔤 Интернет есть, но сайты не открываются по имени', tip: 'Сломался DNS. Перезагрузи роутер или поставь в настройках сети DNS 1.1.1.1 и 8.8.8.8.' };
+    }
+  }
+  if (allFail) {
+    return { key: 'provider', cls: 'bad', short: 'Нет интернета', title: '🌐 Интернета нет', tip: isPcServer ? 'Перезагрузи роутер; если не поможет — звони провайдеру.' : 'Роутер это или провайдер — с телефона не различить. Перезагрузи роутер; на компьютере с иконкой «На связи» проверка точнее.' };
+  }
+  if (failed.length) {
+    const names = failed.map(s => s.name).join(', ');
+    return { key: 'services', cls: 'warn', short: 'Сбой сервисов', title: `🧩 Не открываются: ${names}`, tip: 'Интернет в порядке, проблема у этих сервисов (сбой или блокировка).' };
+  }
+  if (st && st.loss != null && st.loss >= 5) {
+    return { key: 'unstable', cls: 'warn', short: 'Нестабильно', title: `📉 Интернет работает, но теряет ${String(st.loss).replace('.', ',')}% пакетов`, tip: 'Похоже на слабый Wi-Fi или перегруженный канал. Подойди ближе к роутеру или проверь «Соседские сети».' };
+  }
+  const slow = r.services.filter(s => s.ms > 1500).map(s => s.name);
+  if (slow.length) {
+    return { key: 'slow', cls: 'warn', short: 'Медленно', title: `🐢 Медленно открываются: ${slow.join(', ')}`, tip: 'Интернет работает, но эти сайты отвечают долго.' };
+  }
+  return { key: 'ok', cls: 'good', short: 'Всё в порядке', title: '✅ Всё работает', tip: isPcServer ? 'Роутер, провайдер, DNS и сервисы отвечают.' : 'Интернет и сервисы отвечают.' };
+}
+
+export async function run(manual = false) {
+  if (diag.running) return;
+  diag.running = true;
+  render();
+  const r = { online: navigator.onLine !== false, services: [], pc: null, stab: stability() };
+  const jobs = SERVICES.map(async s => ({ ...s, ms: r.online ? await reach(s.url) : null }));
+  if (isPcServer) {
+    jobs.push((async () => {
+      try { r.pc = await (await fetch('api/diag', { cache: 'no-store' })).json(); } catch (e) { r.pc = null; }
+      return null;
+    })());
+  }
+  const res = await Promise.all(jobs);
+  r.services = res.filter(Boolean);
+  r.verdict = verdict(r);
+  diag.result = r;
+  diag.at = Date.now();
+  diag.running = false;
+  render();
+  emit('diag', r);
+  if (manual) toast(r.verdict.title);
+}
+
+function node(label, icon, state, sub) {
+  return `<div class="dg-node ${state}"><div class="dg-i">${icon}</div><div class="dg-l">${label}</div><div class="dg-s">${sub || ''}</div></div>`;
+}
+
+export function render() {
+  const box = $('#diagBody');
+  if (!box) return;
+  const btn = $('#diagRun');
+  btn.disabled = diag.running;
+  btn.textContent = diag.running ? 'Проверяю…' : 'Проверить';
+  const r = diag.result;
+  if (!r) {
+    box.innerHTML = `<p class="hint first">${diag.running ? 'Проверяю роутер, интернет и сервисы…' : 'Нажми «Проверить», и я найду, где именно проблема.'}</p>`;
+    return;
+  }
+  const v = r.verdict;
+  const okCount = r.services.filter(s => s.ms != null).length;
+  const pcd = r.pc;
+  const gwState = !pcd ? 'unknown' : (pcd.gw && pcd.gw.n >= 3 && pcd.gw.loss >= 60) ? 'bad' : pcd.gw ? 'good' : 'unknown';
+  const gwSub = !pcd ? 'не видно с телефона' : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + ' мс' : pcd.gw ? 'не отвечает' : 'нет данных';
+  const inetState = v.key === 'provider' ? 'bad' : (okCount ? 'good' : 'bad');
+  const dnsState = pcd ? (pcd.dnsOk ? 'good' : 'bad') : (okCount ? 'good' : 'unknown');
+  const svcState = okCount === r.services.length ? 'good' : okCount ? 'warn' : 'bad';
+  box.innerHTML =
+    `<div class="dg-verdict ${v.cls}"><b>${esc(v.title)}</b><span>${esc(v.tip)}</span></div>` +
+    '<div class="dg-chain">' +
+      node(isPcServer ? 'Компьютер' : 'Устройство', isPcServer ? '💻' : '📱', r.online ? 'good' : 'bad', r.online ? 'в сети' : 'нет сети') +
+      node('Роутер', '🏠', r.online ? gwState : 'unknown', gwSub) +
+      node('Интернет', '🌐', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + ' мс' : '') +
+      node('DNS', '🔤', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + ' мс' : '') +
+      node('Сервисы', '🧩', r.online ? svcState : 'unknown', `${okCount} из ${r.services.length}`) +
+    '</div>' +
+    '<div class="dg-svc">' + r.services.map(s =>
+      `<div class="dg-chip ${s.ms == null ? 'bad' : s.ms > 1500 ? 'warn' : 'good'}"><i></i>${esc(s.name)}<small>${s.ms == null ? 'нет' : s.ms + ' мс'}</small></div>`).join('') +
+    '</div>' +
+    `<p class="hint">Проверено ${fmtDurShort(Date.now() - diag.at)} назад.</p>`;
+}
+
+export function init() {
+  $('#diagRun').addEventListener('click', () => run(true));
+  on('tab', t => { if (t === 'net') { render(); if (Date.now() - diag.at > 2 * 60e3) run(); } });
+  // интернет пропал или вернулся — сразу перепроверяем, чтобы было видно, где поломка
+  let last = null;
+  on('net', () => {
+    if (net.online !== last && last !== null) setTimeout(() => run(), 1500);
+    last = net.online;
+  });
+  setInterval(() => { if ($('#tab-net').classList.contains('active')) render(); }, 30e3);
+  // первая проверка через несколько секунд после запуска, потом раз в 10 минут
+  setTimeout(() => run(), 6000);
+  setInterval(() => { if (!document.hidden) run(); }, 10 * 60e3);
+  render();
+}

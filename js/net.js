@@ -20,7 +20,54 @@ export const net = {
   samples: load('netSamples', []), // {t, v}
   log: load('netLog', []), // {s, e, a}
   speeds: load('netSpeeds', []), // {t, d, u, p}
+  probes: [], // первая попытка каждой проверки: {t, ok} — для потерь
+  hourly: load('netHourly', {}), // 'ГГГГ-ММ-ДД-ЧЧ' -> {n, sum, fail} — статистика по часам
 };
+
+// ---------- потери пакетов и джиттер ----------
+// На компьютере точнее считает сервер (настоящий ICMP-пинг), на телефоне — по проверкам браузера.
+let pcProbe = null;
+export function setPcProbe(stats) { pcProbe = stats ? { ...stats, at: Date.now() } : null; }
+
+export function stability() {
+  if (pcProbe && Date.now() - pcProbe.at < 15e3 && pcProbe.n >= 5) {
+    return { loss: pcProbe.loss, jitter: pcProbe.jitter, n: pcProbe.n, src: 'pc' };
+  }
+  const pr = net.probes.slice(-60);
+  const ok = net.samples.filter(s => s.v != null).slice(-20).map(s => s.v);
+  let jitter = null;
+  if (ok.length > 2) {
+    let sum = 0;
+    for (let i = 1; i < ok.length; i++) sum += Math.abs(ok[i] - ok[i - 1]);
+    jitter = Math.round((sum / (ok.length - 1)) * 10) / 10;
+  }
+  const loss = pr.length >= 5 ? Math.round((pr.filter(p => !p.ok).length / pr.length) * 1000) / 10 : null;
+  return { loss, jitter, n: pr.length, src: 'browser' };
+}
+
+export function stabilityWord(st) {
+  if (!st || st.loss == null) return { cls: '', text: 'собираю данные' };
+  if (st.loss >= 5) return { cls: 'bad', text: 'теряются пакеты' };
+  if (st.loss >= 1 || (st.jitter != null && st.jitter > 30)) return { cls: 'warn', text: 'пинг скачет' };
+  return { cls: 'good', text: 'стабильно' };
+}
+
+const hourKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '-' + d.getHours(); };
+function addHourly(ts, ms) {
+  const k = hourKey(ts);
+  const b = net.hourly[k] || (net.hourly[k] = { n: 0, sum: 0, fail: 0 });
+  if (ms == null) b.fail++; else { b.n++; b.sum += ms; }
+  // храним 4 недели
+  const keys = Object.keys(net.hourly);
+  if (keys.length > 24 * 29) {
+    const cutoff = ts - 28 * 864e5;
+    for (const key of keys) {
+      const [y, m, d, h] = key.split('-').map(Number);
+      if (new Date(y, m - 1, d, h).getTime() < cutoff) delete net.hourly[key];
+    }
+  }
+  save('netHourly', net.hourly);
+}
 
 let timer = null;
 let checking = false;
@@ -53,7 +100,11 @@ export async function check() {
   let ms = null;
   if (navigator.onLine !== false) {
     ms = await probe(TARGETS[0]);
+    net.probes.push({ t: Date.now(), ok: ms != null });
+    if (net.probes.length > 120) net.probes.shift();
     if (ms == null) ms = await probe(TARGETS[1]);
+  } else {
+    net.probes.push({ t: Date.now(), ok: false });
   }
   checking = false;
   setOnline(ms != null, ms, gap ? gapFrom : null);
@@ -65,6 +116,7 @@ function setOnline(isOn, ms, gapFrom) {
   net.samples.push({ t: now, v: ms });
   if (net.samples.length > MAX_SAMPLES) net.samples.splice(0, net.samples.length - MAX_SAMPLES);
   save('netSamples', net.samples);
+  addHourly(now, ms);
 
   const open = net.log.length && net.log[net.log.length - 1].e == null ? net.log[net.log.length - 1] : null;
   if (!isOn && !open) {
@@ -237,12 +289,17 @@ export function render() {
   $('#netTitle').textContent = st == null ? 'Проверяю…' : st ? 'Интернет есть' : 'Нет интернета';
   $('#netSub').textContent = st == null ? '' : (st ? 'работает уже ' : 'не работает уже ') + fmtDur(Date.now() - net.since);
   $('#netPing').textContent = net.ping != null ? net.ping : '—';
-  const ok = net.samples.filter(s => s.v != null).slice(-10);
-  $('#netAvg').textContent = ok.length ? Math.round(ok.reduce((a, s) => a + s.v, 0) / ok.length) : '—';
+  const stb = stability();
+  $('#netJit').textContent = stb.jitter != null ? String(stb.jitter).replace('.', ',') : '—';
+  $('#netLoss').textContent = stb.loss != null ? String(stb.loss).replace('.', ',') + '%' : '—';
+  $('#netLoss').className = 'kpi-v ' + stabilityWord(stb).cls;
   const ci = connInfo();
   $('#netType').textContent = ci.type;
   $('#netTypeL').textContent = ci.label;
-  $('#netQuality').textContent = st ? quality(net.ping) : st === false ? 'Проверяю каждые ' + settings.netInterval + ' с. Как только сеть вернётся, дам знать.' : '';
+  let qText = st ? quality(net.ping) : '';
+  if (st && stb.loss != null && stb.loss >= 5) qText = `🔴 Нестабильно: теряется ${String(stb.loss).replace('.', ',')}% пакетов — звонки и игры будут прерываться`;
+  else if (st && stb.jitter != null && stb.jitter > 30) qText = `🟡 Пинг скачет (джиттер ${String(stb.jitter).replace('.', ',')} мс) — в играх возможны лаги`;
+  $('#netQuality').textContent = st ? qText : st === false ? 'Проверяю каждые ' + settings.netInterval + ' с. Как только сеть вернётся, дам знать.' : '';
 
   const pill = $('#pillNet');
   pill.querySelector('.dot').className = 'dot ' + (st === true ? (net.ping > 250 ? 'warn' : 'good') : st === false ? 'bad' : '');

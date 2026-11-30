@@ -552,3 +552,98 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   .home-grid { grid-auto-flow: row dense; }
   #t-net, #t-power { grid-column: 1; }
 }
+
+/* ---------- v1.5: главная карточка сети — 4 показателя ---------- */
+.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 480px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi-v.good { color: var(--good); }
+.kpi-v.warn { color: var(--warn); }
+.kpi-v.bad { color: var(--bad); }
+.lg.good { background: var(--good); }
+.lg.warn { background: var(--warn); margin-left: 8px; }
+.lg.bad { background: var(--bad); margin-left: 8px; }
+
+/* ---------- «Где поломка» ---------- */
+.dg-verdict { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--card-2); border-left: 4px solid var(--muted); margin-bottom: 12px; }
+.dg-verdict b { font-size: 16px; }
+.dg-verdict span { color: var(--muted); font-size: 14px; }
+.dg-verdict.good { border-left-color: var(--good); }
+.dg-verdict.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.dg-verdict.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+.dg-chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; position: relative; }
+.dg-node { text-align: center; background: var(--card-2); border-radius: 12px; padding: 8px 4px; border: var(--bw) solid transparent; min-width: 0; }
+.dg-node.good { border-color: color-mix(in srgb, var(--good) 50%, transparent); }
+.dg-node.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.dg-node.bad { border-color: var(--bad); background: var(--bad-soft); }
+.dg-node.unknown { opacity: 0.6; }
+.dg-i { font-size: 22px; }
+.dg-l { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
+.dg-svc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dg-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card-2); border-radius: 999px; padding: 5px 10px; font-size: 14px; }
+.dg-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.dg-chip.good i { background: var(--good); }
+.dg-chip.warn i { background: var(--warn); }
+.dg-chip.bad i { background: var(--bad); }
+.dg-chip small { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* ---------- интернет по часам ---------- */
+.hbars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; align-items: end; height: 110px; }
+.hb { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.hb i { display: block; width: 100%; border-radius: 3px 3px 1px 1px; background: var(--line); }
+.hb i.good { background: var(--good); }
+.hb i.warn { background: var(--warn); }
+.hb i.bad { background: var(--bad); }
+.hb em { position: absolute; top: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
+.hb small { position: absolute; bottom: -18px; font-size: 11.5px; color: var(--muted); }
+.hb.now i { outline: 2px solid var(--text); outline-offset: 1px; }
+#hourNetBars { margin-bottom: 22px; }
+
+/* ---------- свет: тепловая карта ---------- */
+.heatmap { display: grid; gap: 3px; }
+.hm-row { display: grid; grid-template-columns: 26px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.hm-row span { font-size: 12px; color: var(--muted); }
+.hm-row i { display: block; aspect-ratio: 1 / 1.15; border-radius: 3px; background: var(--card-2); }
+.hm-head b { font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; }
+
+/* ---------- кто в сети ---------- */
+#lanCard .card-h .badge { margin-left: auto; }
+.dv-i { font-size: 22px; width: 30px; text-align: center; flex: none; }
+#lanList li { justify-content: flex-start; }
+#lanList .l-main { flex: 1; }
+.dv-st { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.dv-st.on { color: var(--good); font-weight: 650; }
+
+/* ---------- соседские Wi-Fi ---------- */
+.chbars { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; align-items: end; height: 100px; margin: 4px 0 8px; }
+.ch { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 2px; }
+.ch i { display: block; width: 100%; border-radius: 4px 4px 1px 1px; background: var(--muted); opacity: 0.55; }
+.ch.own i { background: var(--accent); opacity: 1; }
+.ch b { font-size: 12px; font-weight: 600; }
+.ch small { font-size: 12px; color: var(--muted); }
+.ch.own small { color: var(--text); font-weight: 700; }
+.ch5s { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ch5 { background: var(--card-2); border-radius: 8px; padding: 3px 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ch5 small { color: var(--muted); margin-left: 2px; }
+.ch5.own { background: var(--accent); color: var(--on-accent); }
+.ch5.own small { color: var(--on-accent); }
+.sig { width: 60px; height: 6px; border-radius: 3px; background: var(--card-2); overflow: hidden; flex: none; }
+.sig i { display: block; height: 100%; background: var(--good); }
+#wifiBody .list li { gap: 10px; }
+#wifiBody .list .l-main { flex: 1; min-width: 0; }
+
+/* ---------- ИБП ---------- */
+.ups-row { display: flex; align-items: center; gap: 16px; }
+.ups-pct { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ups-pct.good { color: var(--good); }
+.ups-pct.warn { color: var(--warn); }
+.ups-pct.bad { color: var(--bad); }
+.ups-info { font-size: 15px; }
+
+/* ---------- официальный график ---------- */
+.off-sel { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.off-sel select { width: 100%; }
+.off-today { display: grid; gap: 4px; margin-top: 12px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.off-today .maybe { color: var(--warn); }
+.off-warn { background: var(--warn-soft); color: var(--text); border-radius: 10px; padding: 8px 10px; }
+.timeline .blk.maybe { background: repeating-linear-gradient(45deg, var(--warn) 0 4px, transparent 4px 8px); opacity: 0.9; }

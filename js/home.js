@@ -1,8 +1,10 @@
 // Раздел «Главная»: все главные цифры в одном месте крупными плитками.
 // Нажатие на плитку открывает подробный раздел.
 import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed } from './util.js';
-import { net, downtime, connInfo, qualityWord, runSpeedTest, isSpeedBusy } from './net.js';
-import { power, summary as powerSummary } from './power.js';
+import { net, downtime, connInfo, qualityWord, runSpeedTest, isSpeedBusy, stability, stabilityWord } from './net.js';
+import { power, summary as powerSummary, upsSummary } from './power.js';
+import { diag } from './diag.js';
+import { lan } from './lan.js';
 import { summary as planSummary } from './schedule.js';
 import { pc, fmtMbit, capacity } from './pc.js';
 
@@ -11,19 +13,23 @@ const TILES = [
   { id: 'net', go: 'net', label: '🌐 Интернет', wideOnPhone: true },
   { id: 'power', go: 'power', label: '💡 Свет' },
   { id: 'ping', go: 'net', label: '📶 Пинг', spark: true },
+  { id: 'stab', go: 'net', label: '📉 Стабильность' },
   { id: 'down', go: 'net', label: '⬇️ Скачивание', pc: true, spark: true },
   { id: 'up', go: 'net', label: '⬆️ Отдача', pc: true, spark: true },
   { id: 'load', go: 'net', label: '📊 Загрузка сети', pc: true, bar: true },
   { id: 'speed', go: 'net', label: '🚀 Скорость', button: 'Измерить скорость' },
   { id: 'plan', go: 'plan', label: '🗓️ График' },
-  { id: 'day', go: 'net', label: '📉 За сутки' },
+  { id: 'day', go: 'net', label: '📅 За сутки' },
+  { id: 'diag', go: 'net', label: '🩺 Где поломка' },
+  { id: 'ups', go: 'power', label: '🔋 ИБП', hide: true },
+  { id: 'lan', go: 'net', label: '👥 Кто в сети', pc: true },
   { id: 'gw', go: 'net', label: '🏠 Пинг до роутера', pc: true },
   { id: 'link', go: 'net', label: '📡 Подключение' },
 ];
 
 function build() {
   $('#homeGrid').innerHTML = TILES.map(t =>
-    `<div class="tile${t.wideOnPhone ? ' wide' : ''}" id="t-${t.id}" data-go="${t.go}" role="button" tabindex="0"${t.pc ? ' hidden' : ''}>` +
+    `<div class="tile${t.wideOnPhone ? ' wide' : ''}" id="t-${t.id}" data-go="${t.go}" role="button" tabindex="0"${t.pc || t.hide ? ' hidden' : ''}>` +
       `<div class="t-l">${t.label}</div>` +
       `<div class="t-v" id="t-${t.id}-v">—</div>` +
       `<div class="t-s" id="t-${t.id}-s">&nbsp;</div>` +
@@ -148,6 +154,29 @@ export function render() {
   set('power', ps.value, ps.sub, ps.cls);
   const pl = planSummary();
   set('plan', pl.value, pl.sub, pl.cls);
+
+  // стабильность: потери пакетов и джиттер
+  const stb = stability();
+  const sw = stabilityWord(stb);
+  set('stab', stb.loss != null ? String(stb.loss).replace('.', ',') + unit('% потерь') : '—',
+    (stb.jitter != null ? 'джиттер ' + String(stb.jitter).replace('.', ',') + ' мс · ' : '') + sw.text, sw.cls === 'good' ? '' : sw.cls);
+
+  // где поломка
+  const r = diag.result;
+  if (diag.running && !r) set('diag', 'Проверяю…', 'роутер, интернет, сервисы');
+  else if (r) set('diag', r.verdict.short, r.verdict.title.replace(/^\S+\s/, ''), r.verdict.cls === 'good' ? '' : r.verdict.cls);
+  else set('diag', '—', 'нажми, чтобы проверить');
+
+  // ИБП — только если подключён
+  const us = upsSummary();
+  $('#t-ups').hidden = !us;
+  if (us) set('ups', us.value, us.sub, us.cls);
+
+  // кто в сети (компьютер)
+  if (d && lan.devices) {
+    const on = lan.devices.filter(x => x.online).length;
+    set('lan', lan.devices.length + unit('устр.'), 'сейчас в сети ' + on);
+  } else if (d) set('lan', lan.scanning ? 'Ищу…' : '—', 'открой «Сеть», чтобы найти');
 
   // пропадания за сутки
   const dn = downtime(net.log, now - 864e5, now);

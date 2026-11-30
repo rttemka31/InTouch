@@ -1,0 +1,276 @@
+// Официальные графики отключений (Украина) — автозагрузка по региону и очереди.
+// Источники — открытые копии графиков облэнерго, ДТЕК и YASNO, которые обновляются каждые ~5 минут:
+//   основной: github.com/chaichuk/UA-power-outages-monitor (18 регионов, шаг 30 минут),
+//   запасной: github.com/uapowerguardkit/outage-data-ua (Киев, Киевская обл., Днепр, Одесса).
+import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart } from './util.js';
+
+const PRIMARY = 'https://raw.githubusercontent.com/chaichuk/UA-power-outages-monitor/main/artifacts/last-message.json';
+const FALLBACK_URL = id => `https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/${id}.json`;
+const FALLBACK = {
+  kyiv: { file: 'kyiv', name: 'Киев' },
+  'kiivska-oblast': { file: 'kyiv-region', name: 'Киевская область' },
+  'dnipropetrovska-oblast': { file: 'dnipro', name: 'Днепропетровская область' },
+  'odeska-oblast': { file: 'odesa', name: 'Одесская область' },
+};
+const GEO = 'https://get.geojs.io/v1/ip/geo.json';
+const REFRESH_MS = 30 * 60e3;
+
+export const official = {
+  cfg: load('official', { region: '', group: '', detected: '' }),
+  cache: load('officialCache', null), // {at, region, group, intervals, updated, emergency, src}
+  regions: load('officialRegions', []), // [{id, name, groups}]
+  busy: false,
+  error: '',
+};
+
+// ---------- время по Киеву ----------
+function tzOffsetMin(ts, tz) {
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const p = Object.fromEntries(f.formatToParts(new Date(ts)).map(x => [x.type, x.value]));
+  return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - ts) / 60e3;
+}
+function kyivMidnight(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const utc = Date.UTC(y, m - 1, d);
+  let off;
+  try { off = tzOffsetMin(utc - 2 * 3600e3, 'Europe/Kyiv'); } catch (e) {
+    try { off = tzOffsetMin(utc - 2 * 3600e3, 'Europe/Kiev'); } catch (e2) { off = -new Date(utc).getTimezoneOffset(); }
+  }
+  return utc - off * 60e3;
+}
+
+function merge(list) {
+  const out = [];
+  list.sort((a, b) => a.s - b.s).forEach(x => {
+    const last = out[out.length - 1];
+    if (last && x.s <= last.e && !!x.p === !!last.p) last.e = Math.max(last.e, x.e);
+    else out.push({ ...x });
+  });
+  return out;
+}
+
+const groupSort = (a, b) => { const [a1, a2] = a.split('.').map(Number); const [b1, b2] = b.split('.').map(Number); return a1 - b1 || a2 - b2; };
+
+// ---------- разбор источников ----------
+function fromPrimary(json, region, group) {
+  const r = (json.regions || []).find(x => x.cpu === region);
+  if (!r) return null;
+  const days = (r.schedule || {})[group];
+  if (!days) return null;
+  const out = [];
+  for (const [date, slots] of Object.entries(days)) {
+    const base = kyivMidnight(date);
+    let start = null;
+    for (const t of Object.keys(slots).sort()) {
+      const [h, m] = t.split(':').map(Number);
+      const ts = base + (h * 60 + m) * 60e3;
+      if (slots[t] === 2) { if (start == null) start = ts; } else if (start != null) { out.push({ s: start, e: ts }); start = null; }
+    }
+    if (start != null) out.push({ s: start, e: base + 24 * 3600e3 });
+  }
+  return { intervals: merge(out), emergency: !!r.emergency, days: Object.keys(days).map(kyivMidnight) };
+}
+
+function fromFallback(json, group) {
+  const key = 'GPV' + group;
+  const out = [];
+  const days = [];
+  for (const [dayTs, groups] of Object.entries((json.fact && json.fact.data) || {})) {
+    const hours = groups[key];
+    if (!hours) continue;
+    const base = Number(dayTs) * 1000;
+    days.push(base);
+    for (let h = 1; h <= 24; h++) {
+      const v = hours[String(h)];
+      const s0 = base + (h - 1) * 3600e3, mid = s0 + 1800e3, e0 = s0 + 3600e3;
+      if (v === 'no') out.push({ s: s0, e: e0 });
+      else if (v === 'first') out.push({ s: s0, e: mid });
+      else if (v === 'second') out.push({ s: mid, e: e0 });
+      else if (v === 'maybe') out.push({ s: s0, e: e0, p: 1 });
+      else if (v === 'mfirst') out.push({ s: s0, e: mid, p: 1 });
+      else if (v === 'msecond') out.push({ s: mid, e: e0, p: 1 });
+    }
+  }
+  if (!days.length) return null;
+  const firstDay = Object.values(json.fact.data)[0] || {};
+  const groups = Object.keys(firstDay).filter(k => k.startsWith('GPV')).map(k => k.slice(3)).sort(groupSort);
+  return { intervals: merge(out), emergency: false, days, groups, updated: json.fact && json.fact.update };
+}
+
+async function getJson(url) {
+  const r = await fetch(url + '?_=' + Math.floor(Date.now() / 60e3), { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// Загружаем список регионов и график выбранной очереди.
+export async function refresh(manual = false) {
+  if (official.busy) return;
+  official.busy = true;
+  official.error = '';
+  render();
+  const { region, group } = official.cfg;
+  let result = null;
+  try {
+    const json = await getJson(PRIMARY);
+    official.regions = (json.regions || []).map(r => ({ id: r.cpu, name: r.name_ru || r.name_ua || r.cpu, groups: Object.keys(r.schedule || {}).sort(groupSort) }));
+    save('officialRegions', official.regions);
+    if (region && group) {
+      const p = fromPrimary(json, region, group);
+      if (p && (p.intervals.length || p.days.length)) result = { ...p, src: 'monitor', updated: '' };
+    }
+  } catch (e) { official.error = 'main'; }
+  if (region && group && !result && FALLBACK[region]) {
+    try {
+      const f = fromFallback(await getJson(FALLBACK_URL(FALLBACK[region].file)), group);
+      if (f) {
+        result = { ...f, src: 'dtek' };
+        // основной источник недоступен — берём список очередей из запасного
+        if (!official.regions.length) official.regions = Object.entries(FALLBACK).map(([id, v]) => ({ id, name: v.name, groups: [] }));
+        const reg = official.regions.find(r => r.id === region);
+        if (reg && !reg.groups.length) reg.groups = f.groups;
+      }
+    } catch (e) { /* запасной источник тоже недоступен */ }
+  }
+  if (!official.regions.length) official.regions = Object.entries(FALLBACK).map(([id, v]) => ({ id, name: v.name, groups: [] }));
+  if (result) {
+    official.cache = { at: Date.now(), region, group, ...result };
+    save('officialCache', official.cache);
+    official.error = '';
+    emit('official');
+    if (manual) toast('Официальный график обновлён');
+  } else if (region && group) {
+    official.error = official.error || 'nodata';
+    if (manual) toast('Не получилось загрузить график. Покажу последний сохранённый.');
+  }
+  official.busy = false;
+  render();
+}
+
+// Отключения из официального графика для «Графика» и напоминаний.
+export function officialIntervals() {
+  const c = official.cache;
+  if (!c || c.region !== official.cfg.region || c.group !== official.cfg.group) return [];
+  return c.intervals || [];
+}
+
+// ---------- регион по IP ----------
+const GEO_MAP = [
+  [/zakarpat|transcarpath/i, 'zakarpatska-oblast'], [/odes/i, 'odeska-oblast'], [/dnipro|dnepr/i, 'dnipropetrovska-oblast'],
+  [/lviv|lvov/i, 'lvivska-oblast'], [/poltav/i, 'poltavska-oblast'], [/cherkas/i, 'cherkaska-oblast'],
+  [/chernihiv|chernigov/i, 'chernihivska-oblast'], [/kharkiv|kharkov/i, 'kharkivska-oblast'], [/khmeln/i, 'khmelnytska-oblast'],
+  [/ivano/i, 'ivano-frankivska-oblast'], [/rivne|rovno/i, 'rivnenska-oblast'], [/ternop/i, 'ternopilska-oblast'],
+  [/zapori/i, 'zaporizka-oblast'], [/zhytom|zhitom/i, 'zhytomyrska-oblast'],
+];
+
+export async function detect(manual = false) {
+  try {
+    const g = await getJson(GEO);
+    const region = String(g.region || ''), city = String(g.city || '');
+    let id = '';
+    if (g.country_code === 'UA') {
+      if (/kyiv city|kiev city/i.test(region) || (/^(kyiv|kiev)$/i.test(city) && !/oblast/i.test(region))) id = 'kyiv';
+      else if (/kyiv|kiev/i.test(region)) id = 'kiivska-oblast';
+      else { const hit = GEO_MAP.find(([re]) => re.test(region) || re.test(city)); if (hit) id = hit[1]; }
+    }
+    official.cfg.detected = id || 'none';
+    if (id && !official.cfg.region) official.cfg.region = id;
+    save('official', official.cfg);
+    if (manual) toast(id ? 'Нашёл регион: ' + regionName(id) : 'Не нашёл регион с официальными графиками. Выбери вручную.');
+  } catch (e) {
+    official.cfg.detected = 'error';
+    save('official', official.cfg);
+    if (manual) toast('Не получилось определить регион. Выбери вручную.');
+  }
+  render();
+}
+
+const regionName = id => (official.regions.find(r => r.id === id) || {}).name || (FALLBACK[id] || {}).name || id;
+
+// ---------- интерфейс ----------
+function fillSelects() {
+  const rs = $('#offRegion'), gs = $('#offGroup');
+  const regs = [...official.regions].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  const rHtml = '<option value="">— выбери регион —</option>' + regs.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+  if (rs.dataset.html !== rHtml) { rs.innerHTML = rHtml; rs.dataset.html = rHtml; }
+  rs.value = official.cfg.region || '';
+  const reg = official.regions.find(r => r.id === official.cfg.region);
+  const groups = reg ? reg.groups : [];
+  const gHtml = '<option value="">— очередь —</option>' + groups.map(g => `<option value="${esc(g)}">Очередь ${esc(g)}</option>`).join('');
+  if (gs.dataset.html !== gHtml) { gs.innerHTML = gHtml; gs.dataset.html = gHtml; }
+  gs.value = official.cfg.group || '';
+  gs.disabled = !groups.length;
+}
+
+function dayLine(label, d0) {
+  const list = officialIntervals().filter(x => x.s < d0 + 864e5 && x.e > d0);
+  // день есть в источнике (даже если отключений в нём нет)?
+  const known = list.length || ((official.cache && official.cache.days) || []).some(x => Math.abs(x - d0) < 4 * 3600e3);
+  if (!list.length) return `<div><b>${label}:</b> ${known ? 'отключений нет 🎉' : 'график ещё не опубликован'}</div>`;
+  return `<div><b>${label}:</b> ` + list.map(x => `<span class="${x.p ? 'maybe' : ''}">${fmtTime(x.s)}–${fmtTime(x.e)}${x.p ? '?' : ''}</span>`).join(', ') + '</div>';
+}
+
+export function render() {
+  if (!$('#offCard')) return;
+  fillSelects();
+  const { region, group, detected } = official.cfg;
+  let hint = '';
+  if (!region) {
+    hint = detected === 'none'
+      ? 'Твой регион не нашёлся среди тех, где есть открытые графики (18 областей Украины). Выбери вручную или добавь график сам ниже.'
+      : detected === 'error' ? 'Не получилось определить регион. Выбери его вручную.' : 'Выбери регион — или нажми «Определить регион».';
+  } else if (!group) {
+    hint = 'Выбери свою очередь. Её можно узнать по адресу на сайте своего облэнерго, ДТЕК или YASNO.';
+  } else hint = '';
+  $('#offHint').textContent = hint;
+  $('#offHint').hidden = !hint;
+
+  const c = official.cache;
+  const ready = region && group && c && c.region === region && c.group === group;
+  const status = $('#offStatus');
+  if (official.busy) status.textContent = 'загружаю…';
+  else if (ready) status.textContent = 'обновлено ' + fmtTime(c.at);
+  else status.textContent = '';
+  const box = $('#offToday');
+  if (ready) {
+    const t0 = dayStart(Date.now());
+    box.innerHTML =
+      (c.emergency ? '<div class="off-warn">⚠️ Сейчас экстренные отключения — график может не действовать.</div>' : '') +
+      dayLine('Сегодня', t0) + dayLine('Завтра', dayStart(t0 + 864e5 + 3 * 3600e3)) +
+      (official.error ? '<div class="l-sub">Нет связи с источником — показан последний сохранённый график.</div>' : '') +
+      '<div class="l-sub">Отключения из официального графика уже добавлены в ленту сверху и в напоминания.</div>';
+  } else box.innerHTML = official.busy ? '<div class="l-sub">Загружаю график…</div>' : '';
+  $('#offRefresh').disabled = official.busy || !group;
+}
+
+export function init() {
+  $('#offRegion').addEventListener('change', e => {
+    official.cfg.region = e.target.value;
+    official.cfg.group = '';
+    save('official', official.cfg);
+    render();
+    emit('official');
+  });
+  $('#offGroup').addEventListener('change', e => {
+    official.cfg.group = e.target.value;
+    save('official', official.cfg);
+    render();
+    if (official.cfg.group) refresh(true); else emit('official');
+  });
+  $('#offDetect').addEventListener('click', () => detect(true));
+  $('#offRefresh').addEventListener('click', () => refresh(true));
+  on('tab', t => {
+    if (t !== 'plan') return;
+    render();
+    // первый раз в разделе «График» — пробуем определить регион сами
+    if (!official.cfg.region && !official.cfg.detected) detect(false);
+    if (!official.regions.length || Date.now() - ((official.cache && official.cache.at) || 0) > REFRESH_MS) refresh(false);
+  });
+  const tick = () => {
+    if (document.hidden || !official.cfg.group) return;
+    if (Date.now() - ((official.cache && official.cache.at) || 0) > REFRESH_MS) refresh(false);
+  };
+  document.addEventListener('visibilitychange', tick);
+  setInterval(tick, 5 * 60e3);
+  setTimeout(tick, 3000);
+}

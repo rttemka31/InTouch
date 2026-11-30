@@ -1,9 +1,9 @@
 // «Нагрузка на сеть» компьютера. Работает, когда приложение открыто через
 // локальный сервер Windows (иконка «На связи» на рабочем столе):
 // браузер сам не видит трафик компьютера, а сервер видит.
-import { $, esc, on, toast, isMobile, isPcServer } from './util.js';
+import { $, esc, on, emit, toast, isMobile, isPcServer } from './util.js';
 import { lineChart } from './chart.js';
-import { net } from './net.js';
+import { net, setPcProbe } from './net.js';
 
 const MAX = 300; // 5 минут при опросе раз в секунду
 export const pc = { on: false, stopped: false, rx: [], tx: [], last: null, fails: 0 };
@@ -36,6 +36,9 @@ async function poll() {
     pc.rx.push({ t, v: mbit(d.rx) });
     pc.tx.push({ t, v: mbit(d.tx) });
     if (pc.rx.length > MAX) { pc.rx.shift(); pc.tx.shift(); }
+    setPcProbe(d.inet);
+    emit('ups', d.ups || null);
+    emit('pcstats', d);
     // скачивание и отдача видны в шапке в любом разделе
     const pill = $('#pillLoad');
     pill.hidden = false;

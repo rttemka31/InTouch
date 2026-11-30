@@ -171,6 +171,7 @@ $script:wifi = $null
 $script:wifiAt = [DateTime]::MinValue
 
 function Get-WifiInfo {
+  $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
   if (([DateTime]::UtcNow - $script:wifiAt).TotalSeconds -lt 3) { return $script:wifi }
   $script:wifiAt = [DateTime]::UtcNow
   $info = $null
@@ -180,6 +181,7 @@ function Get-WifiInfo {
       $info = [ordered]@{}
       foreach ($line in $out) {
         if ($line -match '^\s*SSID\s*:\s*(.+)$') { $info['ssid'] = $Matches[1].Trim() }
+        elseif ($line -match '^\s*(AP )?BSSID\s*:\s*([0-9a-fA-F:]{17})') { $info['bssid'] = $Matches[2].ToLower() }
         elseif ($line -match ':\s*(\d{1,3})\s*%\s*$') { $info['signal'] = [int]$Matches[1] }
         elseif ($line -match '(Receive rate|Скорость при[её]ма)[^:]*:\s*([\d.,]+)') { $info['rxRate'] = [double]($Matches[2] -replace ',', '.') }
         elseif ($line -match '(Transmit rate|Скорость передачи)[^:]*:\s*([\d.,]+)') { $info['txRate'] = [double]($Matches[2] -replace ',', '.') }
@@ -193,22 +195,96 @@ function Get-WifiInfo {
   return $info
 }
 
-# ---------- пинг до роутера, раз в 2 секунды ----------
-$script:pinger = New-Object System.Net.NetworkInformation.Ping
-$script:gwPing = $null
-$script:gwPingAt = [DateTime]::MinValue
+# ---------- пинг без задержек: до роутера и до интернета (1.1.1.1) ----------
+# Каждый запрос /api/stats забирает результат прошлого пинга и запускает новый,
+# так сервер не ждёт ответа. По последним 60 замерам считаем потери и джиттер.
+$script:probes = @{}
 
-function Get-GatewayPing([string]$gw) {
-  if (-not $gw) { return $null }
-  if (([DateTime]::UtcNow - $script:gwPingAt).TotalSeconds -lt 2) { return $script:gwPing }
-  $script:gwPingAt = [DateTime]::UtcNow
-  $val = -1
+function Step-Probe([string]$key, [string]$target) {
+  if (-not $target) { return }
+  if (-not $script:probes.ContainsKey($key)) {
+    $script:probes[$key] = @{ task = $null; target = $target; at = [DateTime]::MinValue; hist = New-Object System.Collections.ArrayList }
+  }
+  $p = $script:probes[$key]
+  if ($p.target -ne $target) { $p.target = $target; $p.hist.Clear(); $p.task = $null }
+  if ($p.task) {
+    if ($p.task.IsCompleted) {
+      $v = -1
+      try {
+        $r = $p.task.Result
+        if ($r.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $v = [int]$r.RoundtripTime }
+      } catch {}
+      [void]$p.hist.Add($v)
+      $p.task = $null
+    } elseif (([DateTime]::UtcNow - $p.at).TotalSeconds -gt 3) {
+      [void]$p.hist.Add(-1)
+      $p.task = $null
+    } else { return }
+    while ($p.hist.Count -gt 60) { $p.hist.RemoveAt(0) }
+  }
+  if (([DateTime]::UtcNow - $p.at).TotalMilliseconds -ge 900) {
+    try {
+      $pinger = New-Object System.Net.NetworkInformation.Ping
+      $p.task = $pinger.SendPingAsync($target, 1000)
+      $p.at = [DateTime]::UtcNow
+    } catch {}
+  }
+}
+
+function Get-ProbeStats([string]$key) {
+  if (-not $script:probes.ContainsKey($key)) { return $null }
+  $h = @($script:probes[$key].hist)
+  if ($h.Count -eq 0) { return $null }
+  $ok = @($h | Where-Object { $_ -ge 0 })
+  $avg = $null
+  $jit = $null
+  if ($ok.Count -gt 0) { $avg = [math]::Round(($ok | Measure-Object -Average).Average) }
+  if ($ok.Count -gt 1) {
+    $sum = 0.0
+    for ($i = 1; $i -lt $ok.Count; $i++) { $sum += [math]::Abs($ok[$i] - $ok[$i - 1]) }
+    $jit = [math]::Round($sum / ($ok.Count - 1), 1)
+  }
+  return [ordered]@{
+    last = $h[$h.Count - 1]
+    loss = [math]::Round(100.0 * ($h.Count - $ok.Count) / $h.Count, 1)
+    jitter = $jit
+    avg = $avg
+    n = $h.Count
+    target = $script:probes[$key].target
+  }
+}
+
+# ---------- ИБП: Windows видит его как батарею, если он подключён по USB ----------
+try { Add-Type -AssemblyName System.Windows.Forms } catch {}
+$script:ups = $null
+$script:upsAt = [DateTime]::MinValue
+
+function Get-UpsInfo {
+  if (([DateTime]::UtcNow - $script:upsAt).TotalSeconds -lt 5) { return $script:ups }
+  $script:upsAt = [DateTime]::UtcNow
+  $info = $null
   try {
-    $r = $script:pinger.Send($gw, 800)
-    if ($r.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $val = [int]$r.RoundtripTime }
+    foreach ($b in @(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop)) {
+      $label = ([string]$b.Name + ' ' + [string]$b.DeviceID)
+      # свинцовый аккумулятор (Chemistry = 3) или имя производителя ИБП
+      $isUps = ($b.Chemistry -eq 3) -or ($label -match 'UPS|APC|Back-?UPS|Ippon|Powercom|CyberPower|Eaton|ИБП')
+      if (-not $isUps) { continue }
+      $line = 'Unknown'
+      try { $line = [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus.ToString() } catch {}
+      $onBattery = ($line -eq 'Offline') -or ($line -eq 'Unknown' -and $b.BatteryStatus -eq 1)
+      $runtime = $null
+      if ($b.EstimatedRunTime -and $b.EstimatedRunTime -lt 10000) { $runtime = [int]$b.EstimatedRunTime }
+      $info = [ordered]@{
+        name = ([string]$b.Name).Trim()
+        pct = [int]$b.EstimatedChargeRemaining
+        onBattery = [bool]$onBattery
+        runtime = $runtime
+      }
+      break
+    }
   } catch {}
-  $script:gwPing = $val
-  return $val
+  $script:ups = $info
+  return $info
 }
 
 function Get-Stats {
@@ -224,6 +300,11 @@ function Get-Stats {
   if ($hasWifi) { $wifi = Get-WifiInfo }
   $gw = $null
   if ($top) { $gw = $top.gw }
+  Step-Probe 'gw' $gw
+  Step-Probe 'inet' '1.1.1.1'
+  $gwStats = Get-ProbeStats 'gw'
+  $gwPing = $null
+  if ($gwStats) { $gwPing = $gwStats.last }
   return [ordered]@{
     app = 'svet-i-set'
     t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -234,8 +315,130 @@ function Get-Stats {
     hasWifi = $hasWifi
     wifi = $wifi
     gw = $gw
-    gwPing = (Get-GatewayPing $gw)
+    gwPing = $gwPing
+    gwStats = $gwStats
+    inet = (Get-ProbeStats 'inet')
+    ups = (Get-UpsInfo)
   }
+}
+
+# ---------- «где поломка»: проверка DNS ----------
+function Get-Diag {
+  $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
+  $dnsOk = $false
+  $dnsMs = $null
+  $dnsServers = @()
+  try {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $t = [System.Net.Dns]::GetHostAddressesAsync('www.google.com')
+    if ($t.Wait(3000) -and $t.Status -eq 'RanToCompletion' -and $t.Result.Count -gt 0) { $dnsOk = $true; $dnsMs = [int]$sw.ElapsedMilliseconds }
+  } catch {}
+  try {
+    foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+      if ($ni.OperationalStatus -ne [System.Net.NetworkInformation.OperationalStatus]::Up) { continue }
+      $props = $ni.GetIPProperties()
+      if (-not ($props.GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork })) { continue }
+      foreach ($d in $props.DnsAddresses) { if ($d.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) { $dnsServers += $d.ToString() } }
+    }
+  } catch {}
+  return [ordered]@{
+    dnsOk = $dnsOk; dnsMs = $dnsMs; dnsServers = @($dnsServers | Select-Object -Unique)
+    gw = (Get-ProbeStats 'gw'); inet = (Get-ProbeStats 'inet')
+  }
+}
+
+# ---------- кто подключён к домашней сети ----------
+function Get-LanDevices {
+  $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
+  $list = @()
+  $me = $null
+  foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+    if ($ni.OperationalStatus -ne [System.Net.NetworkInformation.OperationalStatus]::Up) { continue }
+    try {
+      $props = $ni.GetIPProperties()
+      $gw = $props.GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and $_.Address.ToString() -ne '0.0.0.0' } | Select-Object -First 1
+      if (-not $gw) { continue }
+      $ua = $props.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
+      if (-not $ua) { continue }
+      $me = @{ ip = $ua.Address.ToString(); gw = $gw.Address.ToString(); mac = $ni.GetPhysicalAddress().ToString(); index = $props.GetIPv4Properties().Index; name = $env:COMPUTERNAME }
+      break
+    } catch {}
+  }
+  if (-not $me) { return [ordered]@{ devices = @(); error = 'no-network' } }
+
+  # пингуем всю подсеть /24: даже если устройство не отвечает на пинг, оно попадёт в таблицу ARP
+  $base = (($me.ip -split '\.')[0..2]) -join '.'
+  $tasks = New-Object System.Collections.ArrayList
+  for ($i = 1; $i -le 254; $i++) {
+    try { $pg = New-Object System.Net.NetworkInformation.Ping; [void]$tasks.Add($pg.SendPingAsync("$base.$i", 500)) } catch { [void]$tasks.Add($null) }
+  }
+  try { [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($tasks | Where-Object { $_ }), 1500) | Out-Null } catch {}
+  $rtt = @{}
+  for ($i = 0; $i -lt $tasks.Count; $i++) {
+    $t = $tasks[$i]
+    if ($t -and $t.Status -eq 'RanToCompletion' -and $t.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $rtt["$base.$($i + 1)"] = [int]$t.Result.RoundtripTime }
+  }
+
+  $neigh = @()
+  try {
+    $neigh = @(Get-NetNeighbor -AddressFamily IPv4 -InterfaceIndex $me.index -ErrorAction Stop | Where-Object {
+      $_.IPAddress -like "$base.*" -and $_.IPAddress -notmatch '\.(0|255)$' -and
+      $_.State -ne 'Unreachable' -and $_.State -ne 'Incomplete' -and $_.LinkLayerAddress -and
+      $_.LinkLayerAddress -notmatch '^(00-00-00-00-00-00|FF-FF-FF-FF-FF-FF)$'
+    })
+  } catch {}
+
+  # имена по обратному DNS (у многих роутеров это имя устройства)
+  $names = @{}
+  foreach ($n in $neigh) { try { $names[$n.IPAddress] = [System.Net.Dns]::GetHostEntryAsync($n.IPAddress) } catch {} }
+  if ($names.Count) { try { [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($names.Values), 1500) | Out-Null } catch {} }
+
+  $list += [ordered]@{ ip = $me.ip; mac = $me.mac; name = $me.name; me = $true; gateway = $false; online = $true; rtt = 0 }
+  foreach ($n in $neigh) {
+    $host1 = $null
+    $t = $names[$n.IPAddress]
+    if ($t -and $t.Status -eq 'RanToCompletion' -and $t.Result.HostName -and $t.Result.HostName -ne $n.IPAddress) { $host1 = $t.Result.HostName }
+    $r = $null
+    if ($rtt.ContainsKey($n.IPAddress)) { $r = $rtt[$n.IPAddress] }
+    $list += [ordered]@{
+      ip = $n.IPAddress; mac = $n.LinkLayerAddress; name = $host1
+      me = $false; gateway = ($n.IPAddress -eq $me.gw)
+      online = ($null -ne $r -or $n.State -eq 'Reachable'); rtt = $r
+    }
+  }
+  return [ordered]@{ devices = @($list); subnet = "$base.0/24"; gw = $me.gw }
+}
+
+# ---------- соседские Wi-Fi сети ----------
+function Get-WifiScan {
+  $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
+  $nets = New-Object System.Collections.ArrayList
+  $out = @(& netsh.exe wlan show networks mode=bssid 2>&1 | ForEach-Object { [string]$_ })
+  $text = $out -join "`n"
+  if ($text -match 'location|расположени|местоположени') { return [ordered]@{ nets = @(); error = 'location' } }
+  $cur = $null
+  $bss = $null
+  foreach ($line in $out) {
+    if ($line -match '^SSID\s+\d+\s*:\s*(.*)$') {
+      $cur = [ordered]@{ ssid = $Matches[1].Trim(); auth = ''; bssids = (New-Object System.Collections.ArrayList) }
+      [void]$nets.Add($cur)
+      $bss = $null
+    } elseif ($cur -and $line -match '^\s*(Authentication|Проверка подлинности)\s*:\s*(.+)$') { $cur.auth = $Matches[2].Trim() }
+    elseif ($cur -and $line -match '^\s*BSSID\s+\d+\s*:\s*([0-9a-fA-F:]{17})') {
+      $bss = [ordered]@{ bssid = $Matches[1].ToLower(); signal = $null; channel = $null; band = $null; radio = $null }
+      [void]$cur.bssids.Add($bss)
+    }
+    elseif ($bss -and $line -match '^\s*(Signal|Сигнал)\s*:\s*(\d{1,3})\s*%') { $bss.signal = [int]$Matches[2] }
+    elseif ($bss -and $line -match '^\s*(Channel|Канал)\s*:\s*(\d+)\s*$') { $bss.channel = [int]$Matches[2] }
+    elseif ($bss -and $line -match '^\s*(Band|Диапазон)\s*:\s*(.+)$') { $bss.band = $Matches[2].Trim() }
+    elseif ($bss -and $line -match '^\s*(Radio type|Тип радио\S*)\s*:\s*(.+)$') { $bss.radio = $Matches[2].Trim() }
+  }
+  $res = @()
+  foreach ($n in $nets) { $res += [ordered]@{ ssid = $n.ssid; auth = $n.auth; bssids = @($n.bssids) } }
+  $err = $null
+  if ($res.Count -eq 0) { $err = 'empty' }
+  $curInfo = Get-WifiInfo
+  return [ordered]@{ nets = $res; error = $err; current = $curInfo }
 }
 
 # ---------- программы с открытыми соединениями ----------
@@ -275,7 +478,7 @@ function Send-Bytes($ctx, [byte[]]$bytes, [string]$type, [int]$code = 200) {
 }
 
 function Send-Json($ctx, $obj) {
-  $json = ConvertTo-Json -InputObject $obj -Depth 5 -Compress
+  $json = ConvertTo-Json -InputObject $obj -Depth 8 -Compress
   Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8'
 }
 
@@ -305,6 +508,9 @@ function Invoke-Request($ctx) {
     }
     '/api/stats' { Send-Json $ctx (Get-Stats); return }
     '/api/apps' { Send-Json $ctx ([ordered]@{ apps = @(Get-NetApps) }); return }
+    '/api/diag' { Send-Json $ctx (Get-Diag); return }
+    '/api/devices' { Send-Json $ctx (Get-LanDevices); return }
+    '/api/wifi-scan' { Send-Json $ctx (Get-WifiScan); return }
     '/api/stop' {
       Send-Json $ctx ([ordered]@{ ok = $true })
       $script:stopRequested = $true

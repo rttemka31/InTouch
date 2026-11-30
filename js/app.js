@@ -9,8 +9,12 @@ import * as schedule from './schedule.js';
 import * as game from './game.js';
 import * as pc from './pc.js';
 import * as home from './home.js';
+import * as diag from './diag.js';
+import * as hours from './hours.js';
+import * as lan from './lan.js';
+import * as official from './official.js';
 
-const VERSION = '1.4.0'; // должна совпадать с version.json
+const VERSION = '1.5.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
@@ -298,6 +302,10 @@ function start() {
   schedule.init();
   game.init();
   pc.init();
+  diag.init();
+  hours.init();
+  lan.init();
+  official.init();
   home.init();
   on('go', t => go(t));
 

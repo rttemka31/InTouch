@@ -22,6 +22,7 @@ const GAP = 90e3;
 // Телефон, ноутбук или компьютер без батареи (тогда Chrome показывает 100% и «заряжается»).
 function device() {
   if (isMobile) return 'phone';
+  if (power.upsMode) return 'pc';
   if (power.level != null && (power.level < 1 || power.charging === false)) return 'laptop';
   return 'pc';
 }
@@ -90,12 +91,13 @@ async function initBattery() {
     power.level = b.level;
     applyCharging(b.charging, prevSeen);
     b.addEventListener('chargingchange', () => {
+      if (power.upsMode) return; // с ИБП свет определяем по нему
       power.charging = b.charging;
       applyCharging(b.charging, lastTick);
     });
     b.addEventListener('levelchange', () => { power.level = b.level; render(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) return;
+      if (document.hidden || power.upsMode) return;
       // событие могло потеряться, пока страница спала
       if (b.charging !== power.charging) {
         power.charging = b.charging;
@@ -108,6 +110,54 @@ async function initBattery() {
     power.supported = false;
     render();
   }
+}
+
+// ---------- ИБП (данные от сервера на компьютере) ----------
+let upsLowAlerted = false;
+function handleUps(u) {
+  const card = $('#upsCard');
+  if (!u) {
+    power.ups = null;
+    card.hidden = true;
+    return;
+  }
+  const prev = power.ups;
+  power.ups = u;
+  power.upsMode = true;
+  power.supported = true;
+  card.hidden = false;
+  if (!prev || prev.onBattery !== u.onBattery) {
+    power.charging = !u.onBattery;
+    applyCharging(!u.onBattery, prev ? lastTick : prevSeen);
+  }
+  if (u.onBattery && u.pct <= 25 && !upsLowAlerted) {
+    upsLowAlerted = true;
+    alertUser('🔋 ИБП садится: ' + u.pct + '%', 'Сохрани работу: скоро компьютер выключится', { tag: 'ups', sound: 'down', vib: [500, 200, 500] });
+  }
+  if (!u.onBattery) upsLowAlerted = false;
+  renderUps();
+}
+
+export function upsSummary() {
+  const u = power.ups;
+  if (!u) return null;
+  const rt = u.runtime ? 'хватит на ~' + fmtDur(u.runtime * 60e3) : '';
+  if (u.onBattery) return { cls: u.pct <= 25 ? 'bad' : 'warn', value: u.pct + '%', sub: 'работает от батареи' + (rt ? ' · ' + rt : '') };
+  return { cls: 'good', value: u.pct + '%', sub: (u.pct >= 99 ? 'от сети, заряжен' : 'от сети, заряжается') };
+}
+
+function renderUps() {
+  const u = power.ups;
+  if (!u || !$('#tab-power').classList.contains('active')) return;
+  const s = upsSummary();
+  $('#upsName').textContent = u.name || 'ИБП';
+  $('#upsPct').textContent = u.pct + '%';
+  $('#upsPct').className = 'ups-pct ' + s.cls;
+  const bar = $('#upsBar');
+  bar.style.width = Math.max(2, Math.min(100, u.pct)) + '%';
+  bar.className = u.pct <= 25 ? 'high' : u.onBattery ? 'mid' : '';
+  $('#upsState').textContent = u.onBattery ? '⚡ Света нет — компьютер работает от батареи ИБП' : '🔌 ИБП работает от сети';
+  $('#upsRun').textContent = u.runtime ? 'Заряда хватит примерно на ' + fmtDur(u.runtime * 60e3) : (u.onBattery ? 'Время работы ИБП не сообщает' : '');
 }
 
 // ---------- отрисовка ----------
@@ -390,7 +440,8 @@ export function init() {
     renderVolts();
   });
 
-  on('tab', t => { if (t === 'power') { render(); renderVolts(); } });
+  on('tab', t => { if (t === 'power') { render(); renderVolts(); renderUps(); } });
+  on('ups', handleUps);
   on('settings', () => { if ($('#tab-power').classList.contains('active')) renderVolts(); });
   setInterval(() => { lastTick = Date.now(); if (!document.hidden) render(); }, 1000);
   initBattery();

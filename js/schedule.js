@@ -4,6 +4,7 @@ import {
   alertUser, askNotify, toast, dayStart, WEEKDAYS,
   fmtDurShort,
 } from './util.js';
+import { officialIntervals } from './official.js';
 
 let entries = load('sched', []); // {id, mode: daily|week|date, days:[0..6], date:'YYYY-MM-DD', from:'HH:MM', to:'HH:MM'}
 let notified = load('schedNotified', {}); // ключ -> время
@@ -39,8 +40,13 @@ function matches(en, day0) {
 }
 
 // Все отключения, которые пересекаются с промежутком [from, to).
-export function occurrences(from, to) {
+// withMaybe — добавить «возможные» отключения из официального графика (только для ленты).
+export function occurrences(from, to, withMaybe = false) {
   const out = [];
+  for (const x of officialIntervals()) {
+    if (x.p && !withMaybe) continue;
+    if (x.e > from && x.s < to) out.push({ id: 'official', s: x.s, e: x.e, off: true, p: x.p ? 1 : 0 });
+  }
   for (let d = dayStart(from) - 864e5; d < to; d += 864e5) {
     // dayStart защищает от перехода на летнее время
     const day0 = dayStart(d + 3 * 3600e3);
@@ -67,7 +73,7 @@ export function next(now = Date.now()) {
 // Коротко для «Главной».
 export function summary() {
   const now = Date.now();
-  if (!entries.length) return { cls: '', value: 'Пусто', sub: 'добавь свой график' };
+  if (!entries.length && !officialIntervals().length) return { cls: '', value: 'Пусто', sub: 'добавь свой график' };
   const cur = current(now);
   if (cur) return { cls: 'bad', value: 'до ' + fmtTime(cur.e), sub: 'сейчас отключение по графику' };
   const nx = next(now);
@@ -100,7 +106,7 @@ export function render() {
   const hero = $('#planHero');
   hero.classList.toggle('bad', !!cur);
   hero.classList.toggle('warn', !cur && nx && nx.s - now < settings.remindMin * 60e3);
-  if (!entries.length) {
+  if (!entries.length && !officialIntervals().length) {
     $('#planTitle').textContent = 'График пуст';
     $('#planSub').textContent = 'Добавь время отключений, и я заранее напомню зарядить всё.';
   } else if (cur) {
@@ -119,10 +125,10 @@ export function render() {
 
 function drawTimeline(el, d0, now) {
   const d1 = d0 + 864e5;
-  const occ = occurrences(d0, d1);
+  const occ = occurrences(d0, d1, true);
   let html = occ.map(o => {
     const s = Math.max(o.s, d0), e = Math.min(o.e, d1);
-    return `<i class="blk" style="left:${((s - d0) / 864e5) * 100}%;width:${((e - s) / 864e5) * 100}%" title="${fmtTime(o.s)}–${fmtTime(o.e)}"></i>`;
+    return `<i class="blk${o.p ? ' maybe' : ''}" style="left:${((s - d0) / 864e5) * 100}%;width:${((e - s) / 864e5) * 100}%" title="${fmtTime(o.s)}–${fmtTime(o.e)}${o.off ? ' · официальный график' : ''}${o.p ? ' (возможно)' : ''}"></i>`;
   }).join('');
   if (now) html += `<i class="now" style="left:${((now - d0) / 864e5) * 100}%"></i>`;
   el.innerHTML = html;
@@ -237,6 +243,7 @@ function renderNotifBtn() {
 }
 
 export function init() {
+  on('official', () => { render(); checkReminders(); });
   renderDays();
   setMode('daily');
   $('#schedMode').addEventListener('click', e => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) setMode(m); });
