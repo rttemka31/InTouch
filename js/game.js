@@ -165,7 +165,8 @@ function updateUI() {
 
   const st = G.STAGES[s.stage];
   const p = G.stageProgress(s, s.stage);
-  $('#stageTitle').textContent = s.won ? '🏙️ Город сияет!' + (s.cities ? ' Городов: ' + s.cities : '') : `${st.icon} ${st.name} · ${Math.round(p * 100)}%`;
+  $('#stageTitle').textContent = s.won ? '🏙️ Город сияет!' + (s.cities ? ' Городов: ' + s.cities : '') : `${st.icon} ${st.name}`;
+  $('#stagePct').textContent = s.won ? '100%' : Math.floor(p * 100) + '%';
   $('#stageBar').style.width = (s.won ? 100 : p * 100) + '%';
 
   if (bestProducer() !== lastBest) renderShop();
@@ -295,9 +296,11 @@ function resizeScene() {
   c.width = Math.round(w * dpr);
   c.height = Math.round(h * dpr);
   scene.c = c.getContext('2d');
-  scene.c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  scene.w = w; scene.h = h;
-  scene.L = layout(w, h);
+  // на высоком холсте (компьютер) всё увеличиваем, чтобы город не был мелким
+  const k = Math.max(1, h / 270);
+  scene.c.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+  scene.w = w / k; scene.h = h / k;
+  scene.L = layout(scene.w, scene.h);
 }
 
 function celebrate(n) {

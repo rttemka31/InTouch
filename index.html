@@ -20,9 +20,30 @@
   </div>
 </header>
 
+<div class="update-bar" id="updateBar" hidden>
+  <div class="upd-txt"><b id="updTitle">Вышло обновление</b><span id="updNotes"></span></div>
+  <div class="upd-btns"><button class="btn small" id="updGo">Обновить</button><button class="btn ghost small" id="updLater">Позже</button></div>
+</div>
+
 <main id="main">
   <!-- ================= СЕТЬ ================= -->
   <section class="tab active" id="tab-net" aria-label="Интернет">
+    <div class="card hero" id="netHero">
+      <div class="hero-row">
+        <div class="big-dot" id="netDot"></div>
+        <div>
+          <div class="hero-title" id="netTitle">Проверяю…</div>
+          <div class="hero-sub" id="netSub">&nbsp;</div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-v" id="netPing">—</div><div class="kpi-l">пинг, мс</div></div>
+        <div class="kpi"><div class="kpi-v" id="netAvg">—</div><div class="kpi-l">средний</div></div>
+        <div class="kpi"><div class="kpi-v" id="netType">—</div><div class="kpi-l" id="netTypeL">связь</div></div>
+      </div>
+      <div class="quality" id="netQuality"></div>
+    </div>
+
     <div class="card pc" id="pcCard" hidden>
       <div class="card-h"><h2>💻 Нагрузка на сеть</h2><span class="badge" id="pcAdapter"></span></div>
       <div class="speed">
@@ -46,29 +67,13 @@
       <div class="pc-foot"><span class="hint" id="pcServer"></span><button class="btn ghost small" id="pcStop">Выключить сервер</button></div>
     </div>
 
-    <div class="card hero" id="netHero">
-      <div class="hero-row">
-        <div class="big-dot" id="netDot"></div>
-        <div>
-          <div class="hero-title" id="netTitle">Проверяю…</div>
-          <div class="hero-sub" id="netSub">&nbsp;</div>
-        </div>
-      </div>
-      <div class="kpis">
-        <div class="kpi"><div class="kpi-v" id="netPing">—</div><div class="kpi-l">пинг, мс</div></div>
-        <div class="kpi"><div class="kpi-v" id="netAvg">—</div><div class="kpi-l">средний</div></div>
-        <div class="kpi"><div class="kpi-v" id="netType">—</div><div class="kpi-l" id="netTypeL">связь</div></div>
-      </div>
-      <div class="quality" id="netQuality"></div>
-    </div>
-
     <div class="card">
       <div class="card-h"><h2>Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
       <div class="chart-box">
         <div class="chart-scroll"><canvas class="chart" id="pingChart" aria-label="График пинга"></canvas></div>
         <div class="chart-axis" id="pingAxis"></div>
       </div>
-      <p class="hint">← Листай график пальцем. Красное — интернета не было.</p>
+      <p class="hint" data-desk="← Листай график мышкой. Красное — интернета не было.">← Листай график пальцем. Красное — интернета не было.</p>
     </div>
 
     <div class="card">
@@ -121,7 +126,7 @@
 
     <div class="card">
       <div class="card-h"><h2>🌙 Режим монитора</h2></div>
-      <p class="hint first">Поставь телефон на зарядку и включи. Экран не погаснет, и время отключений запишется точно.</p>
+      <p class="hint first" data-desk="Экран не погаснет, и время отключений запишется точно. Ноутбук держи на зарядке.">Поставь телефон на зарядку и включи. Экран не погаснет, и время отключений запишется точно.</p>
       <button class="btn wide" id="monitorBtn">Включить режим монитора</button>
       <details class="more">
         <summary>Отметить свет вручную</summary>
@@ -150,7 +155,7 @@
 
     <details class="card fold" id="voltCard">
       <summary><h2>⚡ Напряжение в сети</h2><span class="fold-sub" id="voltSummary">записи вручную</span></summary>
-      <p class="hint first">Телефон не мерит вольты. Вписывай показания с реле напряжения или мультиметра.</p>
+      <p class="hint first" data-desk="Компьютер не мерит вольты. Вписывай показания с реле напряжения, ИБП или мультиметра.">Телефон не мерит вольты. Вписывай показания с реле напряжения или мультиметра.</p>
       <form class="inline-form" id="voltForm" autocomplete="off">
         <input type="number" inputmode="decimal" step="0.1" min="0" max="400" id="voltInput" placeholder="Например, 221" aria-label="Напряжение, вольт">
         <span class="unit">В</span>
@@ -232,10 +237,11 @@
   <section class="tab" id="tab-game" aria-label="Игра Генератор">
     <div class="scene-wrap">
       <canvas id="scene" aria-label="Город ночью"></canvas>
-      <div class="scene-title" id="stageTitle"></div>
+      <div class="scene-title"><span id="stageTitle"></span><b id="stagePct"></b></div>
       <div class="stage-bar"><i id="stageBar"></i></div>
     </div>
 
+    <div class="game-left">
     <div class="energy">
       <div class="energy-v">⚡ <span id="gEnergy">0</span></div>
       <div class="energy-r" id="gRate"></div>
@@ -261,6 +267,8 @@
       <label class="switch"><input type="checkbox" id="gAuto"><span>🤖 Включать сам, когда хватит энергии</span></label>
     </div>
 
+    </div>
+    <div class="game-right">
     <h3 class="sub-h">Генераторы <small>сами добывают энергию</small></h3>
     <ul class="shop" id="gShop"></ul>
 
@@ -268,13 +276,14 @@
       <div class="stats" id="gStats"></div>
       <button class="btn ghost small" id="gReset">Начать игру заново</button>
     </div>
+    </div>
   </section>
 
   <!-- ================= ЕЩЁ ================= -->
   <section class="tab" id="tab-more" aria-label="Настройки">
     <div class="card" id="installCard" hidden>
-      <div class="card-h"><h2>Установить на телефон</h2></div>
-      <p class="hint first">Иконка появится на главном экране, работает без интернета.</p>
+      <div class="card-h"><h2 data-desk="Установить как программу">Установить на телефон</h2></div>
+      <p class="hint first" data-desk="Приложение откроется в отдельном окне, как обычная программа.">Иконка появится на главном экране, работает без интернета.</p>
       <button class="btn wide" id="installBtn">📲 Установить</button>
     </div>
 
@@ -298,7 +307,7 @@
       <div class="card-h"><h2>Сигналы</h2></div>
       <label class="switch"><input type="checkbox" id="optSound"><span>Звук</span></label>
       <label class="switch"><input type="checkbox" id="optVibro"><span>Вибрация</span></label>
-      <label class="switch"><input type="checkbox" id="optNotif"><span>Уведомления на телефоне</span></label>
+      <label class="switch"><input type="checkbox" id="optNotif"><span data-desk="Уведомления Windows">Уведомления на телефоне</span></label>
       <label class="switch"><input type="checkbox" id="optSlow"><span>🐢 Сказать, если интернет тормозит</span></label>
       <button class="btn ghost small" id="testAlert">Проверить сигнал</button>
     </div>
@@ -326,7 +335,7 @@
 
     <div class="card">
       <div class="card-h"><h2>Данные</h2></div>
-      <p class="hint first">Всё хранится только в этом телефоне. Иногда сохраняй копию, чтобы ничего не потерять.</p>
+      <p class="hint first" data-desk="Всё хранится только на этом компьютере. Иногда сохраняй копию, чтобы ничего не потерять.">Всё хранится только в этом телефоне. Иногда сохраняй копию, чтобы ничего не потерять.</p>
       <div class="btn-row">
         <button class="btn ghost" id="exportBtn">💾 Сохранить копию</button>
         <label class="btn ghost file-btn">📂 Загрузить<input type="file" id="importFile" accept="application/json,.json"></label>
@@ -341,10 +350,10 @@
       <button class="btn ghost wide" id="helpBtn">👋 Как пользоваться</button>
       <ul class="facts">
         <li><b>✅ Интернет:</b> есть или нет, пинг, скорость, журнал.</li>
-        <li><b>✅ Свет:</b> по зарядке, если телефон стоит в розетке.</li>
+        <li data-desk-html="&lt;b&gt;✅ Свет:&lt;/b&gt; по зарядке ноутбука или ИБП, если Windows его видит."><b>✅ Свет:</b> по зарядке, если телефон стоит в розетке.</li>
         <li><b>⚠️ Напряжение:</b> только ручные записи.</li>
-        <li><b>⚠️ В фоне:</b> Android усыпляет свёрнутые сайты, для точности включай режим монитора.</li>
-        <li><b>❌ Уровень сигнала</b> Wi-Fi и сотовой сети браузеру недоступен.</li>
+        <li data-desk-html="&lt;b&gt;⚠️ В фоне:&lt;/b&gt; свёрнутое окно проверяет сеть реже, для точности держи его открытым."><b>⚠️ В фоне:</b> Android усыпляет свёрнутые сайты, для точности включай режим монитора.</li>
+        <li data-desk-html="&lt;b&gt;💻 Нагрузка на сеть&lt;/b&gt; и сигнал Wi-Fi — когда приложение открыто иконкой на рабочем столе."><b>❌ Уровень сигнала</b> Wi-Fi и сотовой сети браузеру недоступен.</li>
       </ul>
       <p class="hint" id="version"></p>
     </div>
@@ -373,12 +382,12 @@
     <div class="w-logo">⚡</div>
     <h2 id="welcomeTitle">Привет! Вот что тут есть</h2>
     <ul class="w-list">
-      <li><span>📶</span><div><b>Сеть</b><br>Сам проверяет интернет и пинг каждые несколько секунд.</div></li>
-      <li><span>💡</span><div><b>Свет</b><br>Поставь телефон на зарядку, и я замечу, когда пропадёт свет.</div></li>
+      <li><span>📶</span><div><b>Сеть</b><br><span data-desk="Интернет, пинг и живая нагрузка на сеть компьютера.">Сам проверяет интернет и пинг каждые несколько секунд.</span></div></li>
+      <li><span>💡</span><div><b>Свет</b><br><span data-desk="Ноутбук на зарядке? Я замечу, когда пропадёт свет.">Поставь телефон на зарядку, и я замечу, когда пропадёт свет.</span></div></li>
       <li><span>🗓️</span><div><b>График</b><br>Впиши время отключений, и я напомню заранее.</div></li>
       <li><span>🎮</span><div><b>Игра</b><br>Качай топливо и зажги свет во всём городе.</div></li>
     </ul>
-    <p class="w-tip">👆 Разделы можно листать свайпом влево и вправо</p>
+    <p class="w-tip" data-desk="📋 Разделы переключаются в меню слева">👆 Разделы можно листать свайпом влево и вправо</p>
     <button class="btn wide" id="welcomeOk">Понятно, начнём</button>
   </div>
 </div>

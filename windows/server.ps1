@@ -29,7 +29,7 @@ function Open-AppWindow([string]$url) {
   $browser = $chrome
   if (-not $browser) { $browser = $edge }
   try {
-    if ($browser) { Start-Process -FilePath $browser -ArgumentList @("--app=$url", '--window-size=520,920') }
+    if ($browser) { Start-Process -FilePath $browser -ArgumentList @("--app=$url", '--window-size=1280,860') }
     else { Start-Process $url }
   } catch { Start-Process $url }
 }
@@ -42,7 +42,8 @@ try {
   }
 } catch {}
 
-# ---------- обновление в фоне: свежая версия подхватится при следующем открытии ----------
+# ---------- обновление в фоне: приложение увидит новый version.json и предложит обновиться ----------
+function Start-AppUpdate {
 Start-Job -ArgumentList $RepoZip, $AppDir -ScriptBlock {
   param($zipUrl, $dir)
   try {
@@ -58,6 +59,8 @@ Start-Job -ArgumentList $RepoZip, $AppDir -ScriptBlock {
     Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
   } catch {}
 } | Out-Null
+}
+Start-AppUpdate
 
 # ---------- нагрузка на сеть ----------
 $script:prev = @{}
@@ -271,6 +274,7 @@ Write-Host ''
 Open-AppWindow $url
 
 $lastHit = Get-Date
+$lastUpdate = Get-Date
 try {
   while ($listener.IsListening -and -not $script:stopRequested) {
     $task = $listener.GetContextAsync()
@@ -279,6 +283,8 @@ try {
       if (((Get-Date) - $lastHit).TotalSeconds -gt $IdleLimitSec) { $idle = $true; break }
     }
     if ($idle) { Write-Info 'Окно приложения закрыто — выключаюсь.'; break }
+    # раз в час проверяем, не вышла ли новая версия (приложение само предложит обновиться)
+    if (((Get-Date) - $lastUpdate).TotalHours -ge 1) { $lastUpdate = Get-Date; Start-AppUpdate }
     $ctx = $task.Result
     $lastHit = Get-Date
     try { Invoke-Request $ctx } catch {

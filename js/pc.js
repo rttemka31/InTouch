@@ -1,12 +1,11 @@
 // «Нагрузка на сеть» компьютера. Работает, когда приложение открыто через
 // локальный сервер Windows (иконка «Свет и Сеть» на рабочем столе):
 // браузер сам не видит трафик компьютера, а сервер видит.
-import { $, esc, on, toast } from './util.js';
+import { $, esc, on, toast, isMobile, isPcServer } from './util.js';
 import { lineChart } from './chart.js';
 import { net } from './net.js';
 
 const MAX = 300; // 5 минут при опросе раз в секунду
-const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 const pc = { on: false, stopped: false, rx: [], tx: [], last: null, fails: 0 };
 
 const APP_NAMES = {
@@ -145,10 +144,9 @@ function plural(n) {
 }
 
 export function init() {
-  if (!isLocal) {
+  if (!isPcServer) {
     // на телефоне установщик для Windows не нужен
-    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    $('#pcInstallCard').hidden = mobile;
+    $('#pcInstallCard').hidden = isMobile;
     return;
   }
   $('#pcStop').addEventListener('click', async () => {

@@ -1,7 +1,7 @@
 // Точка входа: вкладки, настройки, установка, резервная копия.
 import {
   $, $$, settings, saveSettings, emit, on, touchSeen, unlockAudio, alertUser, askNotify,
-  toast, allData, save, load, remove,
+  toast, allData, save, load, remove, isMobile, isPcServer,
 } from './util.js';
 import * as net from './net.js';
 import * as power from './power.js';
@@ -9,7 +9,7 @@ import * as schedule from './schedule.js';
 import * as game from './game.js';
 import * as pc from './pc.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0'; // должна совпадать с version.json
 
 // ---------- вкладки ----------
 const TABS = ['net', 'power', 'plan', 'game', 'more'];
@@ -48,6 +48,54 @@ function bindSwipe() {
     const i = TABS.indexOf(current) + (dx < 0 ? 1 : -1);
     if (i >= 0 && i < TABS.length) go(TABS[i], dx < 0 ? 1 : -1);
   }, { passive: true });
+}
+
+// ---------- компьютер: свои тексты и листание графиков мышкой ----------
+function applyDesktop() {
+  if (isMobile) return;
+  document.documentElement.classList.add('desktop');
+  $$('[data-desk]').forEach(el => { el.textContent = el.dataset.desk; });
+  $$('[data-desk-html]').forEach(el => { el.innerHTML = el.dataset.deskHtml; });
+  // графики можно таскать мышкой
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const box = e.target.closest('.chart-scroll, .bars-scroll');
+    if (!box || box.scrollWidth <= box.clientWidth) return;
+    const x0 = e.clientX, s0 = box.scrollLeft;
+    box.classList.add('dragging');
+    const move = ev => { box.scrollLeft = s0 - (ev.clientX - x0); };
+    const up = () => { box.classList.remove('dragging'); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
+// ---------- обновления ----------
+// Новая версия появляется в version.json: на телефоне — после выкладки на сайт,
+// на компьютере — когда сервер сам скачал свежие файлы.
+let updateDismissed = '';
+async function checkUpdate() {
+  try {
+    const r = await fetch('version.json?_=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const info = await r.json();
+    if (!info.v || info.v === VERSION || info.v === updateDismissed) return;
+    $('#updTitle').textContent = '🎉 Вышло обновление ' + info.v;
+    $('#updNotes').textContent = info.notes || '';
+    $('#updateBar').hidden = false;
+    $('#updateBar').dataset.v = info.v;
+  } catch (e) { /* нет сети — проверим позже */ }
+}
+
+async function applyUpdate() {
+  $('#updGo').disabled = true;
+  $('#updGo').textContent = 'Обновляю…';
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await reg.update();
+  } catch (e) { /* не страшно */ }
+  window.__svReloading = false;
+  location.reload();
 }
 
 // ---------- приветствие ----------
@@ -148,9 +196,13 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvt = e;
-  $('#installCard').hidden = false;
+  // программе с рабочего стола «установить» не нужно — она уже установлена
+  if (!isPcServer) $('#installCard').hidden = false;
 });
-window.addEventListener('appinstalled', () => { $('#installCard').hidden = true; toast('Установлено! Ищи иконку на главном экране'); });
+window.addEventListener('appinstalled', () => {
+  $('#installCard').hidden = true;
+  toast(isMobile ? 'Установлено! Ищи иконку на главном экране' : 'Установлено! Приложение теперь открывается как программа');
+});
 
 function bindInstall() {
   $('#installBtn').addEventListener('click', async () => {
@@ -171,6 +223,12 @@ function start() {
   bindSettings();
   bindInstall();
   bindSwipe();
+  applyDesktop();
+  $('#updGo').addEventListener('click', applyUpdate);
+  $('#updLater').addEventListener('click', () => { updateDismissed = $('#updateBar').dataset.v; $('#updateBar').hidden = true; });
+  setTimeout(checkUpdate, 20e3);
+  setInterval(checkUpdate, 5 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   $('#welcomeOk').addEventListener('click', () => { $('#welcome').hidden = true; save('welcomed', true); });
   $('#helpBtn').addEventListener('click', () => showWelcome(true));
   $('#version').textContent = 'Версия ' + VERSION + '. Данные хранятся только на этом устройстве.';

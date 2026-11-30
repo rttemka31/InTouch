@@ -112,6 +112,10 @@ export function fmtWh(n) {
 
 export const fmtSpeed = v => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
 
+// ---------- устройство ----------
+export const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+export const isPcServer = ['localhost', '127.0.0.1'].includes(location.hostname);
+
 // ---------- события между модулями ----------
 export const bus = new EventTarget();
 export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));

@@ -202,7 +202,9 @@ function connInfo() {
   const names = { wifi: 'Wi-Fi', cellular: 'Мобильная', ethernet: 'Кабель', bluetooth: 'Bluetooth', none: 'Нет', wimax: 'WiMAX', other: 'Другая' };
   const eff = c.effectiveType ? c.effectiveType.toUpperCase() : '';
   if (c.type && c.type !== 'unknown') return { type: names[c.type] || c.type, label: eff ? 'похоже на ' + eff : 'тип связи' };
-  return { type: eff || '—', label: 'качество' };
+  // без типа (компьютер) «4G» путает — показываем словами
+  const words = { '4G': 'Быстрая', '3G': 'Средняя', '2G': 'Медленная', 'SLOW-2G': 'Очень медленная' };
+  return { type: words[eff] || '—', label: 'скорость сети' };
 }
 
 function quality(ms) {
@@ -295,7 +297,7 @@ export function init() {
   auto.addEventListener('change', () => {
     settings.autoSpeed = Number(auto.value);
     saveSettings();
-    if (settings.autoSpeed) toast('Буду мерить скорость сам, когда телефон в Wi-Fi');
+    if (settings.autoSpeed) toast('Буду мерить скорость сам, когда есть Wi-Fi или кабель');
   });
   on('settings', () => { auto.value = String(settings.autoSpeed); });
   $('#netMore').addEventListener('toggle', renderLog);

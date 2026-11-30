@@ -1,7 +1,7 @@
 // Раздел «Свет»: отслеживаем свет по зарядке телефона, журнал, напряжение, режим монитора.
 import {
   $, load, save, settings, on, emit, fmtDur, fmtDurShort, fmtClock, fmtDayTime, fmtTime, esc,
-  alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid,
+  alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid, isMobile,
 } from './util.js';
 import { lineChart } from './chart.js';
 import { downtime, net } from './net.js';
@@ -18,6 +18,14 @@ export const power = {
 
 let lastTick = Date.now();
 const GAP = 90e3;
+
+// Телефон, ноутбук или компьютер без батареи (тогда Chrome показывает 100% и «заряжается»).
+function device() {
+  if (isMobile) return 'phone';
+  if (power.level != null && (power.level < 1 || power.charging === false)) return 'laptop';
+  return 'pc';
+}
+const DEV = { phone: 'Телефон', laptop: 'Ноутбук', pc: 'Компьютер' };
 
 const openOutage = () => {
   const r = power.log[power.log.length - 1];
@@ -130,12 +138,13 @@ export function render() {
     sub.textContent = 'с ' + fmtDayTime(open.s) + (open.a ? ' (примерно)' : '') + (open.m ? ', отмечено вручную' : '');
     timer.hidden = false;
     timer.textContent = fmtClock(now - open.s);
-    if (!open.m) actions += '<button class="btn ghost small" data-act="notOutage">Это я снял(а) телефон с зарядки</button>';
+    if (!open.m) actions += `<button class="btn ghost small" data-act="notOutage">${isMobile ? 'Это я снял(а) телефон с зарядки' : 'Это я отключил(а) зарядку'}</button>`;
     else actions += '<button class="btn small" data-act="manOn">💡 Свет дали</button>';
   } else if (st === 'on') {
     icon.textContent = '💡';
     title.textContent = 'Свет есть';
-    sub.textContent = 'Телефон заряжается от сети, уже ' + fmtDur(now - (power.mon.since || now));
+    const d = device();
+    sub.textContent = (d === 'pc' ? 'Компьютер работает от сети' : DEV[d] + ' заряжается от сети') + ', уже ' + fmtDur(now - (power.mon.since || now));
     timer.hidden = true;
   } else if (power.supported === false) {
     icon.textContent = '❔';
@@ -149,14 +158,14 @@ export function render() {
     timer.hidden = true;
   } else {
     icon.textContent = '🔌';
-    title.textContent = 'Поставь телефон на зарядку';
+    title.textContent = isMobile ? 'Поставь телефон на зарядку' : 'Подключи ноутбук к розетке';
     sub.textContent = 'Тогда я замечу, когда пропадёт свет.';
     timer.hidden = true;
   }
   $('#powActions').innerHTML = actions;
 
   const bat = $('#powBattery');
-  if (power.level != null) {
+  if (power.level != null && device() !== 'pc') {
     const pct = Math.round(power.level * 100);
     let txt = '🔋 ' + pct + '% · ' + (power.charging ? 'заряжается' : 'не заряжается');
     const b = power.battery;
@@ -283,7 +292,7 @@ async function enterMonitor() {
   m.hidden = false;
   try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { /* ignore */ }
   const ok = await requestWake();
-  if (!ok) toast('Не получилось запретить экрану гаснуть. Увеличь время отключения экрана в настройках Android.', 6000);
+  if (!ok) toast('Не получилось запретить экрану гаснуть. Увеличь время отключения экрана в настройках.', 6000);
   renderMonitor();
   monTimer = setInterval(renderMonitor, 1000);
   moveTimer = setInterval(moveMonitor, 60e3);
@@ -317,7 +326,7 @@ function renderMonitor() {
     st.textContent = '💡 Свет есть';
   } else {
     st.className = 'mon-state';
-    st.textContent = '🔌 Телефон не на зарядке';
+    st.textContent = '🔌 ' + DEV[device()] + ' не на зарядке';
   }
   $('#monNet').textContent = net.online == null ? '' : net.online ? '📶 Интернет есть' + (net.ping != null ? ', ' + net.ping + ' мс' : '') : '📵 Нет интернета';
 }
