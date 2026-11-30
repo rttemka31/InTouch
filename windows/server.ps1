@@ -1,17 +1,29 @@
-﻿# Свет и Сеть — локальный сервер для Windows.
+﻿# На связи — локальный сервер для Windows.
 # Открывает приложение в отдельном окне и сообщает ему нагрузку на сеть компьютера,
 # сигнал Wi-Fi, пинг до роутера и программы с открытыми соединениями.
-# Остановить: закрыть это окно. Если окно приложения закрыто, сервер сам выключится через 3 минуты.
+# Запускается без окна (через launch.vbs). Закрыл окно приложения — сервер выключился сам.
+
+param([switch]$Hidden)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-try { $Host.UI.RawUI.WindowTitle = 'Свет и Сеть — сервер (не закрывай, можно свернуть)' } catch {}
+
+# Запустили старым ярлыком (с окном консоли) — прячем окно. Новый ярлык запускает сразу без окна.
+if (-not $Hidden) {
+  try {
+    Add-Type -Name Win -Namespace NaSvyazi -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
+    $hwnd = [NaSvyazi.Win]::GetConsoleWindow()
+    if ($hwnd -ne [IntPtr]::Zero) { [NaSvyazi.Win]::ShowWindow($hwnd, 0) | Out-Null }
+  } catch {}
+}
+try { $Host.UI.RawUI.WindowTitle = 'На связи — сервер' } catch {}
 
 $AppDir = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $AppRoot = $AppDir.TrimEnd('\') + '\'
 $RepoZip = 'https://github.com/rttemka31/Test/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
 $PreferredPort = 8787
-$IdleLimitSec = 180
+$IdleLimitSec = 120
+$AppName = 'На связи'
 
 function Write-Info([string]$text) { Write-Host ('[{0:HH:mm:ss}] {1}' -f (Get-Date), $text) }
 
@@ -77,6 +89,38 @@ function Start-AppUpdate {
   } | Out-Null
 }
 Start-AppUpdate
+
+# ---------- ярлыки: имя «На связи» и запуск без чёрного окна ----------
+function Update-Shortcuts {
+  try {
+    $shell = New-Object -ComObject WScript.Shell
+    $vbs = Join-Path $PSScriptRoot 'launch.vbs'
+    $icon = Join-Path $PSScriptRoot 'icon.ico'
+    $useVbs = (Test-Path -LiteralPath $vbs) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\vbscript.dll'))
+    foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
+      if (-not $dir) { continue }
+      $old = Join-Path $dir 'Свет и Сеть.lnk'
+      $new = Join-Path $dir ($AppName + '.lnk')
+      # если ярлык удалили сами — не возвращаем его
+      if (-not ((Test-Path -LiteralPath $old) -or (Test-Path -LiteralPath $new))) { continue }
+      $lnk = $shell.CreateShortcut($new)
+      if ($useVbs) {
+        $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
+        $lnk.Arguments = '"' + $vbs + '"'
+      } else {
+        $lnk.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -Hidden'
+      }
+      $lnk.WorkingDirectory = $AppDir
+      $lnk.IconLocation = $icon + ',0'
+      $lnk.WindowStyle = 7
+      $lnk.Description = $AppName + ': интернет, свет и нагрузка на сеть'
+      $lnk.Save()
+      if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+    }
+  } catch {}
+}
+Update-Shortcuts
 
 # ---------- нагрузка на сеть ----------
 $script:prev = @{}
@@ -240,12 +284,19 @@ function Send-Text($ctx, [string]$text, [int]$code) {
 }
 
 $script:stopRequested = $false
+$script:byeAt = $null
 
 function Invoke-Request($ctx) {
   $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
   switch ($path) {
     '/api/ping' { Send-Json $ctx ([ordered]@{ app = 'svet-i-set'; v = 1 }); return }
     '/api/update' { Start-AppUpdate; Send-Json $ctx ([ordered]@{ started = $true }); return }
+    '/api/bye' {
+      # окно закрыли; если за 8 секунд никто не пришёл (это была не перезагрузка) — выключаемся
+      $script:byeAt = (Get-Date).AddSeconds(8)
+      Send-Json $ctx ([ordered]@{ ok = $true })
+      return
+    }
     '/api/info' {
       $lines = @()
       if (Test-Path -LiteralPath $LogFile) { $lines = @(Get-Content -LiteralPath $LogFile -Encoding UTF8 -Tail 5) }
@@ -282,14 +333,14 @@ foreach ($p in $PreferredPort..($PreferredPort + 10)) {
   try { $l.Start(); $listener = $l; $port = $p; break } catch { try { $l.Close() } catch {} }
 }
 if (-not $listener) {
-  Write-Host 'Не получилось запустить сервер: все порты 8787–8797 заняты.' -ForegroundColor Red
-  Read-Host 'Нажми Enter, чтобы закрыть'
+  # окна консоли не видно, поэтому сообщаем всплывающим окном
+  try { (New-Object -ComObject WScript.Shell).Popup('Не получилось запустить: все порты 8787–8797 заняты другими программами.', 0, $AppName, 48) | Out-Null } catch {}
   exit 1
 }
 
 $url = "http://localhost:$port/"
 Write-Host ''
-Write-Host '  Свет и Сеть — сервер запущен' -ForegroundColor Yellow
+Write-Host '  На связи — сервер запущен' -ForegroundColor Yellow
 Write-Host "  Адрес: $url"
 Write-Host '  Это окно можно свернуть. Чтобы остановить сервер, закрой его.'
 Write-Host '  Когда окно приложения закрыто, сервер сам выключится через 3 минуты.'
@@ -304,12 +355,14 @@ try {
     $idle = $false
     while (-not $task.Wait(1000)) {
       if (((Get-Date) - $lastHit).TotalSeconds -gt $IdleLimitSec) { $idle = $true; break }
+      if ($script:byeAt -and (Get-Date) -gt $script:byeAt) { $idle = $true; break }
     }
     if ($idle) { Write-Info 'Окно приложения закрыто — выключаюсь.'; break }
     # раз в час проверяем, не вышла ли новая версия (приложение само предложит обновиться)
     if (((Get-Date) - $lastUpdate).TotalHours -ge 1) { $lastUpdate = Get-Date; Start-AppUpdate }
     $ctx = $task.Result
     $lastHit = Get-Date
+    if ($ctx.Request.Url.AbsolutePath -ne '/api/bye') { $script:byeAt = $null }
     try { Invoke-Request $ctx } catch {
       try { $ctx.Response.StatusCode = 500; $ctx.Response.Close() } catch {}
     }

@@ -10,7 +10,9 @@ import * as game from './game.js';
 import * as pc from './pc.js';
 import * as home from './home.js';
 
-const VERSION = '1.3.0'; // должна совпадать с version.json
+const VERSION = '1.4.0'; // должна совпадать с version.json
+// Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
+const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
 // ---------- вкладки ----------
 const TABS = ['home', 'net', 'power', 'plan', 'game', 'more'];
@@ -93,23 +95,38 @@ async function checkUpdate(force = false) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Кнопка «Проверить обновления». На компьютере сначала просим сервер скачать свежие файлы.
+// На компьютере: сначала быстро спрашиваем сайт, есть ли версия новее. Если нет —
+// отвечаем сразу. Если есть — просим сервер скачать её и ждём, пока файлы обновятся.
+async function pcUpdate(onStep) {
+  let remote = null;
+  try {
+    const r = await fetch(REMOTE_VERSION + '?_=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) remote = await r.json();
+  } catch (e) { /* сайт недоступен — проверим только свои файлы */ }
+  if (remote && remote.v === VERSION) return 'same';
+  if (await checkUpdate(true) === 'new') return 'new';
+  if (!remote) return 'error';
+  if (onStep) onStep('Скачиваю ' + remote.v + '…');
+  try { await fetch('api/update', { cache: 'no-store' }); } catch (e) { return 'error'; }
+  for (let i = 0; i < 20; i++) {
+    await sleep(2000);
+    if (await checkUpdate(true) === 'new') return 'new';
+  }
+  return 'error';
+}
+
+async function autoUpdateCheck() {
+  if (isPcServer) await pcUpdate();
+  else await checkUpdate();
+}
+
+// Кнопка «Проверить обновления».
 async function manualUpdateCheck() {
   const btn = $('#updCheck');
   btn.disabled = true;
   btn.textContent = '🔄 Проверяю…';
-  let res = 'error';
-  if (isPcServer) {
-    try { await fetch('api/update', { cache: 'no-store' }); } catch (e) { /* сервер выключен */ }
-    // скачивание идёт в фоне — ждём до 45 секунд
-    for (let i = 0; i < 15 && res !== 'new'; i++) {
-      await sleep(3000);
-      res = await checkUpdate(true);
-    }
-    showUpdateLog();
-  } else {
-    res = await checkUpdate(true);
-  }
+  const res = isPcServer ? await pcUpdate(text => { btn.textContent = '🔄 ' + text; }) : await checkUpdate(true);
+  if (isPcServer) showUpdateLog();
   btn.disabled = false;
   btn.textContent = '🔄 Проверить обновления';
   if (res === 'same') toast('У тебя последняя версия ' + VERSION + ' 👍');
@@ -268,8 +285,8 @@ function start() {
   $('#updLater').addEventListener('click', () => { updateDismissed = $('#updateBar').dataset.v; $('#updateBar').hidden = true; });
   $('#updCheck').addEventListener('click', manualUpdateCheck);
   // на компьютере сервер качает обновление сразу после запуска — проверяем несколько раз в первую минуту
-  [15e3, 40e3, 75e3].forEach(ms => setTimeout(() => checkUpdate(), ms));
-  setInterval(() => checkUpdate(), 5 * 60e3);
+  setTimeout(autoUpdateCheck, 8e3);
+  setInterval(autoUpdateCheck, 10 * 60e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   on('tab', t => { if (t === 'more') showUpdateLog(); });
   $('#welcomeOk').addEventListener('click', () => { $('#welcome').hidden = true; save('welcomed', true); });

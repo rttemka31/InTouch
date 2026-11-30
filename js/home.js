@@ -9,16 +9,16 @@ import { pc, fmtMbit, capacity } from './pc.js';
 // Плитки: id, раздел для перехода, подпись, только для компьютера с сервером
 const TILES = [
   { id: 'net', go: 'net', label: '🌐 Интернет', wideOnPhone: true },
+  { id: 'power', go: 'power', label: '💡 Свет' },
   { id: 'ping', go: 'net', label: '📶 Пинг', spark: true },
   { id: 'down', go: 'net', label: '⬇️ Скачивание', pc: true, spark: true },
   { id: 'up', go: 'net', label: '⬆️ Отдача', pc: true, spark: true },
   { id: 'load', go: 'net', label: '📊 Загрузка сети', pc: true, bar: true },
-  { id: 'gw', go: 'net', label: '🏠 Пинг до роутера', pc: true },
-  { id: 'link', go: 'net', label: '📡 Подключение', },
   { id: 'speed', go: 'net', label: '🚀 Скорость', button: 'Измерить скорость' },
-  { id: 'power', go: 'power', label: '💡 Свет' },
   { id: 'plan', go: 'plan', label: '🗓️ График' },
   { id: 'day', go: 'net', label: '📉 За сутки' },
+  { id: 'gw', go: 'net', label: '🏠 Пинг до роутера', pc: true },
+  { id: 'link', go: 'net', label: '📡 Подключение' },
 ];
 
 function build() {
@@ -140,7 +140,7 @@ export function render() {
   btn.disabled = busy;
   btn.textContent = busy ? 'Меряю…' : 'Измерить скорость';
   if (busy) set('speed', 'Меряю…', 'подожди несколько секунд');
-  else if (sp) set('speed', '↓ ' + fmtSpeed(sp.d) + ' <small>↑ ' + (sp.u != null ? fmtSpeed(sp.u) : '—') + ' Мбит/с</small>', 'замер ' + fmtDurShort(now - sp.t) + ' назад');
+  else if (sp) set('speed', '↓ ' + fmtSpeed(sp.d) + unit('Мбит/с'), '↑ отдача ' + (sp.u != null ? fmtSpeed(sp.u) : '—') + ' · замер ' + fmtDurShort(now - sp.t) + ' назад');
   else set('speed', '—', 'ещё не измеряли');
 
   // свет и график

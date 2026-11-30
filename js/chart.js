@@ -2,7 +2,7 @@
 // Точки идут через равные промежутки; подписи оси Y закреплены слева.
 import { cssVar, fmtTime, fmtDay, dayStart } from './util.js';
 
-const PAD_L = 38, PAD_R = 10, PAD_T = 8, PAD_B = 20;
+const PAD_L = 40, PAD_R = 10, PAD_T = 8, PAD_B = 22;
 
 export function lineChart(canvas, pts, opt = {}) {
   const box = canvas.parentElement; // .chart-scroll
@@ -59,7 +59,7 @@ export function lineChart(canvas, pts, opt = {}) {
   }
 
   // подписи времени снизу
-  c.font = '10px system-ui, sans-serif';
+  c.font = '11.5px system-ui, sans-serif';
   c.fillStyle = text;
   c.textBaseline = 'alphabetic';
   if (n) {
@@ -106,7 +106,7 @@ export function lineChart(canvas, pts, opt = {}) {
   });
 
   if (!n) {
-    c.fillStyle = text; c.textAlign = 'center'; c.font = '13px system-ui, sans-serif';
+    c.fillStyle = text; c.textAlign = 'center'; c.font = '14px system-ui, sans-serif';
     c.fillText(opt.empty || 'Пока нет данных', viewW / 2 + 10, h / 2);
   }
 

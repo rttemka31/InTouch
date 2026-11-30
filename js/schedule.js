@@ -10,18 +10,21 @@ let notified = load('schedNotified', {}); // ключ -> время
 let checklist = load('checklist', null);
 
 const DEFAULT_CHECK = [
-  'Зарядить телефон',
-  'Зарядить павербанки',
-  'Зарядить ноутбук и наушники',
+  'Зарядить телефон и павербанки',
   'Набрать воды',
-  'Подготовить фонарик или свечи',
-  'Заправить генератор',
+  'Подготовить фонарик',
   'Скачать фильмы и карты офлайн',
-  'Вскипятить чайник, налить термос',
-  'Снять немного наличных',
-  'Проверить, что роутер на ИБП',
+  'Налить термос с горячей водой',
 ];
-if (!checklist) checklist = DEFAULT_CHECK.map(t => ({ id: uid() + Math.random().toString(36).slice(2, 4), t, d: false }));
+// старый список из 10 пунктов, если его не меняли, заменяем новым коротким
+const OLD_DEFAULT = ['Зарядить телефон', 'Зарядить павербанки', 'Зарядить ноутбук и наушники', 'Набрать воды',
+  'Подготовить фонарик или свечи', 'Заправить генератор', 'Скачать фильмы и карты офлайн',
+  'Вскипятить чайник, налить термос', 'Снять немного наличных', 'Проверить, что роутер на ИБП'];
+const freshList = () => DEFAULT_CHECK.map(t => ({ id: uid() + Math.random().toString(36).slice(2, 4), t, d: false }));
+if (!checklist || (checklist.length === OLD_DEFAULT.length && checklist.every((c, i) => c.t === OLD_DEFAULT[i]))) {
+  checklist = freshList();
+  save('checklist', checklist);
+}
 
 let mode = 'daily';
 const pickedDays = new Set([1, 2, 3, 4, 5]);

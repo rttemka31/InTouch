@@ -1,2 +1,3 @@
 windows/*.bat -text
 windows/*.ps1 -text
+windows/*.vbs -text

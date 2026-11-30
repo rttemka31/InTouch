@@ -1,5 +1,5 @@
 // «Нагрузка на сеть» компьютера. Работает, когда приложение открыто через
-// локальный сервер Windows (иконка «Свет и Сеть» на рабочем столе):
+// локальный сервер Windows (иконка «На связи» на рабочем столе):
 // браузер сам не видит трафик компьютера, а сервер видит.
 import { $, esc, on, toast, isMobile, isPcServer } from './util.js';
 import { lineChart } from './chart.js';
@@ -12,7 +12,7 @@ const APP_NAMES = {
   chrome: 'Google Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', opera: 'Opera', browser: 'Яндекс Браузер',
   telegram: 'Telegram', steam: 'Steam', steamwebhelper: 'Steam', discord: 'Discord', svchost: 'Службы Windows',
   onedrive: 'OneDrive', teams: 'Teams', 'ms-teams': 'Teams', zoom: 'Zoom', qbittorrent: 'qBittorrent',
-  utorrent: 'uTorrent', epicgameslauncher: 'Epic Games', powershell: 'Свет и Сеть (сервер)', spotify: 'Spotify',
+  utorrent: 'uTorrent', epicgameslauncher: 'Epic Games', powershell: 'На связи (сервер)', spotify: 'Spotify',
   whatsapp: 'WhatsApp', viber: 'Viber', skype: 'Skype', searchhost: 'Поиск Windows', system: 'Система',
 };
 
@@ -43,7 +43,7 @@ async function poll() {
     render();
   } catch (e) {
     pc.fails++;
-    if (pc.on && pc.fails >= 3) { renderDown('Сервер не отвечает. Запусти иконку «Свет и Сеть» на рабочем столе.'); $('#pillLoad').hidden = true; }
+    if (pc.on && pc.fails >= 3) { renderDown('Сервер не отвечает. Запусти иконку «На связи» на рабочем столе.'); $('#pillLoad').hidden = true; }
   }
   // свёрнутое окно опрашивает редко — этого хватает, чтобы сервер не выключился
   setTimeout(poll, document.hidden ? 30e3 : 1000);
@@ -157,12 +157,14 @@ export function init() {
     if (!confirm('Выключить сервер? Нагрузка на сеть перестанет обновляться, пока снова не запустишь иконку.')) return;
     pc.stopped = true;
     try { await fetch('api/stop', { cache: 'no-store' }); } catch (e) { /* уже выключен */ }
-    renderDown('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку «Свет и Сеть» на рабочем столе.');
+    renderDown('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку «На связи» на рабочем столе.');
     pc.on = false;
     $('#pillLoad').hidden = true;
     toast('Сервер выключен');
   });
   $('#pcAppsBox').addEventListener('toggle', loadApps);
+  // окно закрыли — просим сервер выключиться (при перезагрузке страницы он передумает)
+  window.addEventListener('pagehide', () => { try { navigator.sendBeacon('api/bye'); } catch (e) { /* ignore */ } });
   setInterval(loadApps, 5000);
   on('tab', t => { if (t === 'net') render(); });
   poll();
