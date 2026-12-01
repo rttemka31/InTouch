@@ -14,8 +14,9 @@ import * as hours from './hours.js';
 import * as lan from './lan.js';
 import * as official from './official.js';
 import * as ip from './ip.js';
+import * as layout from './layout.js';
 
-const VERSION = '1.6.0'; // должна совпадать с version.json
+const VERSION = '1.7.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
@@ -153,6 +154,9 @@ async function applyUpdate() {
   $('#updGo').disabled = true;
   $('#updGo').textContent = 'Обновляю…';
   try {
+    // старые файлы из кэша больше не нужны — после перезагрузки придут свежие
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) await reg.update();
   } catch (e) { /* не страшно */ }
@@ -288,6 +292,8 @@ function start() {
   bindInstall();
   bindSwipe();
   applyDesktop();
+  layout.init(() => emit('tab', current));
+  on('open', () => emit('tab', current));
   $('#updGo').addEventListener('click', applyUpdate);
   $('#updLater').addEventListener('click', () => { updateDismissed = $('#updateBar').dataset.v; $('#updateBar').hidden = true; });
   $('#updCheck').addEventListener('click', manualUpdateCheck);

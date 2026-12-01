@@ -1,6 +1,9 @@
 // Только на компьютере через иконку InTouch:
 // кто подключён к домашней сети и какие Wi-Fi сети вокруг (и на каком канале свободнее).
 import { $, esc, on, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
+import { isClosed } from './layout.js';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const lan = { devices: null, scanning: false, at: 0, wifi: null, wifiAt: 0, wifiBusy: false, err: '', wifiErr: '' };
 
@@ -30,7 +33,13 @@ export async function scanDevices(manual = false) {
   lan.scanning = true;
   renderDevices();
   try {
-    const d = await apiGet('api/devices');
+    // сервер ищет по шагам и отвечает «ещё ищу», пока не закончит
+    let d = await apiGet('api/devices' + (manual ? '?force=1' : ''));
+    for (let i = 0; i < 25 && d.pending; i++) {
+      await sleep(500);
+      d = await apiGet('api/devices');
+    }
+    if (d.pending) throw new Error('сканирование заняло слишком много времени');
     if (d.error === 'no-network') throw new Error('компьютер не подключён к домашней сети');
     lan.devices = d.devices || [];
     lan.at = Date.now();
@@ -173,19 +182,25 @@ export function init() {
   on('pcstats', d => {
     const was = $('#wifiCard').hidden;
     $('#wifiCard').hidden = !d.hasWifi;
-    if (was && d.hasWifi && !lan.wifiAt && $('#tab-net').classList.contains('active')) scanWifi();
+    if (was && d.hasWifi && !lan.wifiAt && !isClosed('wifiCard') && $('#tab-net').classList.contains('active')) scanWifi();
   });
+  // сканируем, только когда карточка открыта — так меньше нагрузки
+  const wifiOpen = () => !$('#wifiCard').hidden && !isClosed('wifiCard');
   on('tab', t => {
     if (t !== 'net') return;
-    if (Date.now() - lan.at > 60e3) scanDevices();
-    if (!$('#wifiCard').hidden && Date.now() - lan.wifiAt > 30e3) scanWifi();
+    if (!isClosed('lanCard') && Date.now() - lan.at > 60e3) scanDevices();
+    if (wifiOpen() && Date.now() - lan.wifiAt > 30e3) scanWifi();
+  });
+  on('open', id => {
+    if (id === 'lanCard' && Date.now() - lan.at > 20e3) scanDevices();
+    if (id === 'wifiCard' && Date.now() - lan.wifiAt > 20e3) scanWifi();
   });
   setInterval(() => {
     if (!$('#tab-net').classList.contains('active') || document.hidden) return;
-    if (Date.now() - lan.at > 120e3) scanDevices();
-    if (!$('#wifiCard').hidden && Date.now() - lan.wifiAt > 60e3) scanWifi();
+    if (!isClosed('lanCard') && Date.now() - lan.at > 120e3) scanDevices();
+    if (wifiOpen() && Date.now() - lan.wifiAt > 60e3) scanWifi();
   }, 15e3);
   renderDevices();
   // чтобы на «Главной» сразу было видно, сколько устройств в сети
-  setTimeout(() => { if (!lan.devices) scanDevices(); }, 8000);
+  setTimeout(() => { if (!lan.devices) scanDevices(); }, 12000);
 }

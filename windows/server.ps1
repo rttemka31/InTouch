@@ -34,7 +34,7 @@ $script:restart = $false
 
 function Write-Info([string]$text) { Write-Host ('[{0:HH:mm:ss}] {1}' -f (Get-Date), $text) }
 
-# ---------- уже запущен? тогда просто открываем окно ----------
+# ---------- окно приложения: Chrome или Edge в режиме программы ----------
 function Open-AppWindow([string]$url) {
   $chrome = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -52,16 +52,6 @@ function Open-AppWindow([string]$url) {
     else { Start-Process $url }
   } catch { Start-Process $url }
 }
-
-try {
-  $r = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/ping" -TimeoutSec 2
-  if ($r.Content -match 'svet-i-set') {
-    # сервер уже работает: просим его проверить обновления и просто открываем окно
-    try { Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/update" -TimeoutSec 2 | Out-Null } catch {}
-    if (-not $NoBrowser) { Open-AppWindow "http://localhost:$PreferredPort/" }
-    exit
-  }
-} catch {}
 
 # ---------- обновление в фоне: приложение увидит новый version.json и предложит обновиться ----------
 # Результат каждой проверки пишется в %LOCALAPPDATA%\SvetISet\update.log
@@ -105,7 +95,6 @@ function Test-ServerUpdated {
   try { $h = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash } catch { return $false }
   return [bool]($ServerHash -and $h -and $h -ne $ServerHash)
 }
-Start-AppUpdate
 
 # ---------- ярлыки: имя InTouch и запуск без чёрного окна ----------
 function Update-Shortcuts {
@@ -124,12 +113,17 @@ function Update-Shortcuts {
       if (-not $had) { continue }
       $lnk = $shell.CreateShortcut($new)
       if ($useVbs) {
-        $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
-        $lnk.Arguments = '"' + $vbs + '"'
+        $target = Join-Path $env:WINDIR 'System32\wscript.exe'
+        $args1 = '"' + $vbs + '"'
       } else {
-        $lnk.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -Hidden'
+        $target = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $args1 = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -Hidden'
       }
+      $hasOld = $false
+      foreach ($o in $olds) { if (Test-Path -LiteralPath $o) { $hasOld = $true } }
+      if (-not $hasOld -and $lnk.TargetPath -eq $target -and $lnk.Arguments -eq $args1) { continue }
+      $lnk.TargetPath = $target
+      $lnk.Arguments = $args1
       $lnk.WorkingDirectory = $AppDir
       $lnk.IconLocation = $icon + ',0'
       $lnk.WindowStyle = 7
@@ -139,7 +133,6 @@ function Update-Shortcuts {
     }
   } catch {}
 }
-Update-Shortcuts
 
 # ---------- нагрузка на сеть ----------
 $script:prev = @{}
@@ -279,12 +272,15 @@ function Get-ProbeStats([string]$key) {
 }
 
 # ---------- ИБП: Windows видит его как батарею, если он подключён по USB ----------
-try { Add-Type -AssemblyName System.Windows.Forms } catch {}
+$script:formsLoaded = $false
 $script:ups = $null
 $script:upsAt = [DateTime]::MinValue
 
 function Get-UpsInfo {
-  if (([DateTime]::UtcNow - $script:upsAt).TotalSeconds -lt 5) { return $script:ups }
+  # есть ИБП — смотрим раз в 10 секунд, нет — раз в минуту (вдруг подключат)
+  $every = 60
+  if ($script:ups) { $every = 10 }
+  if (([DateTime]::UtcNow - $script:upsAt).TotalSeconds -lt $every) { return $script:ups }
   $script:upsAt = [DateTime]::UtcNow
   $info = $null
   try {
@@ -293,6 +289,7 @@ function Get-UpsInfo {
       # свинцовый аккумулятор (Chemistry = 3) или имя производителя ИБП
       $isUps = ($b.Chemistry -eq 3) -or ($label -match 'UPS|APC|Back-?UPS|Ippon|Powercom|CyberPower|Eaton|ИБП')
       if (-not $isUps) { continue }
+      if (-not $script:formsLoaded) { try { Add-Type -AssemblyName System.Windows.Forms } catch {}; $script:formsLoaded = $true }
       $line = 'Unknown'
       try { $line = [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus.ToString() } catch {}
       $onBattery = ($line -eq 'Offline') -or ($line -eq 'Unknown' -and $b.BatteryStatus -eq 1)
@@ -359,7 +356,7 @@ function Get-Diag {
   try {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $t = [System.Net.Dns]::GetHostAddressesAsync('www.google.com')
-    if ($t.Wait(3000) -and $t.Status -eq 'RanToCompletion' -and $t.Result.Count -gt 0) { $dnsOk = $true; $dnsMs = [int]$sw.ElapsedMilliseconds }
+    if ($t.Wait(2000) -and $t.Status -eq 'RanToCompletion' -and $t.Result.Count -gt 0) { $dnsOk = $true; $dnsMs = [int]$sw.ElapsedMilliseconds }
   } catch {}
   try {
     foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
@@ -376,10 +373,12 @@ function Get-Diag {
 }
 
 # ---------- кто подключён к домашней сети ----------
-function Get-LanDevices {
-  $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
-  $list = @()
-  $me = $null
+# Сканирование идёт по шагам, чтобы сервер не «замирал» на несколько секунд:
+# приложение спрашивает снова, пока не получит готовый список (pending = ещё ищу).
+$script:scan = $null
+$script:scanResult = $null
+
+function Get-MyNet {
   foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
     if ($ni.OperationalStatus -ne [System.Net.NetworkInformation.OperationalStatus]::Up) { continue }
     try {
@@ -388,53 +387,81 @@ function Get-LanDevices {
       if (-not $gw) { continue }
       $ua = $props.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
       if (-not $ua) { continue }
-      $me = @{ ip = $ua.Address.ToString(); gw = $gw.Address.ToString(); mac = $ni.GetPhysicalAddress().ToString(); index = $props.GetIPv4Properties().Index; name = $env:COMPUTERNAME }
-      break
+      return @{ ip = $ua.Address.ToString(); gw = $gw.Address.ToString(); mac = $ni.GetPhysicalAddress().ToString(); index = $props.GetIPv4Properties().Index; name = $env:COMPUTERNAME }
     } catch {}
   }
-  if (-not $me) { return [ordered]@{ devices = @(); error = 'no-network' } }
+  return $null
+}
 
-  # пингуем всю подсеть /24: даже если устройство не отвечает на пинг, оно попадёт в таблицу ARP
-  $base = (($me.ip -split '\.')[0..2]) -join '.'
-  $tasks = New-Object System.Collections.ArrayList
-  for ($i = 1; $i -le 254; $i++) {
-    try { $pg = New-Object System.Net.NetworkInformation.Ping; [void]$tasks.Add($pg.SendPingAsync("$base.$i", 500)) } catch { [void]$tasks.Add($null) }
-  }
-  try { [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($tasks | Where-Object { $_ }), 1500) | Out-Null } catch {}
-  $rtt = @{}
-  for ($i = 0; $i -lt $tasks.Count; $i++) {
-    $t = $tasks[$i]
-    if ($t -and $t.Status -eq 'RanToCompletion' -and $t.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $rtt["$base.$($i + 1)"] = [int]$t.Result.RoundtripTime }
+function Get-LanDevices([bool]$force) {
+  $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
+  $s = $script:scan
+  if ($s -and ([DateTime]::UtcNow - $s.started).TotalSeconds -gt 20) { $script:scan = $null; $s = $null }
+  if (-not $s -and -not $force -and $script:scanResult -and ([DateTime]::UtcNow - $script:scanResult.at).TotalSeconds -lt 20) {
+    return $script:scanResult.data
   }
 
-  $neigh = @()
-  try {
-    $neigh = @(Get-NetNeighbor -AddressFamily IPv4 -InterfaceIndex $me.index -ErrorAction Stop | Where-Object {
-      $_.IPAddress -like "$base.*" -and $_.IPAddress -notmatch '\.(0|255)$' -and
-      $_.State -ne 'Unreachable' -and $_.State -ne 'Incomplete' -and $_.LinkLayerAddress -and
-      $_.LinkLayerAddress -notmatch '^(00-00-00-00-00-00|FF-FF-FF-FF-FF-FF)$'
-    })
-  } catch {}
+  # шаг 1: пингуем всю подсеть /24 — даже если устройство не отвечает на пинг, оно попадёт в таблицу ARP
+  if (-not $s) {
+    $me = Get-MyNet
+    if (-not $me) { return [ordered]@{ devices = @(); error = 'no-network' } }
+    $base = (($me.ip -split '\.')[0..2]) -join '.'
+    $tasks = New-Object System.Collections.ArrayList
+    for ($i = 1; $i -le 254; $i++) {
+      try { $pg = New-Object System.Net.NetworkInformation.Ping; [void]$tasks.Add($pg.SendPingAsync("$base.$i", 600)) } catch { [void]$tasks.Add($null) }
+    }
+    $script:scan = @{ stage = 'ping'; me = $me; base = $base; tasks = $tasks; at = [DateTime]::UtcNow; started = [DateTime]::UtcNow }
+    return [ordered]@{ pending = $true; stage = 'ping' }
+  }
 
-  # имена по обратному DNS (у многих роутеров это имя устройства)
-  $names = @{}
-  foreach ($n in $neigh) { try { $names[$n.IPAddress] = [System.Net.Dns]::GetHostEntryAsync($n.IPAddress) } catch {} }
-  if ($names.Count) { try { [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($names.Values), 1500) | Out-Null } catch {} }
+  $age = ([DateTime]::UtcNow - $s.at).TotalSeconds
 
-  $list += [ordered]@{ ip = $me.ip; mac = $me.mac; name = $me.name; me = $true; gateway = $false; online = $true; rtt = 0 }
-  foreach ($n in $neigh) {
+  # шаг 2: пинги закончились — читаем таблицу ARP и запускаем поиск имён
+  if ($s.stage -eq 'ping') {
+    $left = @($s.tasks | Where-Object { $_ -and -not $_.IsCompleted }).Count
+    if ($left -gt 0 -and $age -lt 1.5) { return [ordered]@{ pending = $true; stage = 'ping' } }
+    $rtt = @{}
+    for ($i = 0; $i -lt $s.tasks.Count; $i++) {
+      $t = $s.tasks[$i]
+      if ($t -and $t.Status -eq 'RanToCompletion' -and $t.Result.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $rtt["$($s.base).$($i + 1)"] = [int]$t.Result.RoundtripTime }
+    }
+    $neigh = @()
+    try {
+      $b = $s.base
+      $neigh = @(Get-NetNeighbor -AddressFamily IPv4 -InterfaceIndex $s.me.index -ErrorAction Stop | Where-Object {
+        $_.IPAddress -like "$b.*" -and $_.IPAddress -notmatch '\.(0|255)$' -and
+        $_.State -ne 'Unreachable' -and $_.State -ne 'Incomplete' -and $_.LinkLayerAddress -and
+        $_.LinkLayerAddress -notmatch '^(00-00-00-00-00-00|FF-FF-FF-FF-FF-FF)$'
+      })
+    } catch {}
+    # имена по обратному DNS (у многих роутеров это имя устройства)
+    $names = @{}
+    foreach ($n in $neigh) { try { $names[$n.IPAddress] = [System.Net.Dns]::GetHostEntryAsync($n.IPAddress) } catch {} }
+    $s.stage = 'dns'; $s.rtt = $rtt; $s.neigh = $neigh; $s.names = $names; $s.at = [DateTime]::UtcNow
+    return [ordered]@{ pending = $true; stage = 'dns' }
+  }
+
+  # шаг 3: имена нашлись (или прошло 1,5 с) — собираем список
+  $left = @($s.names.Values | Where-Object { -not $_.IsCompleted }).Count
+  if ($left -gt 0 -and $age -lt 1.5) { return [ordered]@{ pending = $true; stage = 'dns' } }
+  $list = New-Object System.Collections.ArrayList
+  [void]$list.Add([ordered]@{ ip = $s.me.ip; mac = $s.me.mac; name = $s.me.name; me = $true; gateway = $false; online = $true; rtt = 0 })
+  foreach ($n in $s.neigh) {
     $host1 = $null
-    $t = $names[$n.IPAddress]
+    $t = $s.names[$n.IPAddress]
     if ($t -and $t.Status -eq 'RanToCompletion' -and $t.Result.HostName -and $t.Result.HostName -ne $n.IPAddress) { $host1 = $t.Result.HostName }
     $r = $null
-    if ($rtt.ContainsKey($n.IPAddress)) { $r = $rtt[$n.IPAddress] }
-    $list += [ordered]@{
+    if ($s.rtt.ContainsKey($n.IPAddress)) { $r = $s.rtt[$n.IPAddress] }
+    [void]$list.Add([ordered]@{
       ip = $n.IPAddress; mac = $n.LinkLayerAddress; name = $host1
-      me = $false; gateway = ($n.IPAddress -eq $me.gw)
+      me = $false; gateway = ($n.IPAddress -eq $s.me.gw)
       online = ($null -ne $r -or $n.State -eq 'Reachable'); rtt = $r
-    }
+    })
   }
-  return [ordered]@{ devices = @($list); subnet = "$base.0/24"; gw = $me.gw }
+  $data = [ordered]@{ devices = @($list); subnet = "$($s.base).0/24"; gw = $s.me.gw }
+  $script:scanResult = @{ at = [DateTime]::UtcNow; data = $data }
+  $script:scan = $null
+  return $data
 }
 
 # ---------- соседские Wi-Fi сети ----------
@@ -470,9 +497,10 @@ function Get-WifiScan {
 }
 
 # ---------- программы с открытыми соединениями ----------
-try { Add-Type -AssemblyName System.Drawing } catch {}
+$script:drawingLoaded = $false
 $script:appPaths = @{}
 $script:iconCache = @{}
+$script:iconErr = @{}
 
 function Get-NetApps {
   $res = @()
@@ -488,10 +516,14 @@ function Get-NetApps {
     foreach ($g in $groups) {
       $title = $null
       $path = $null
-      $pp = $procs.Values | Where-Object { $_.ProcessName -eq $g.Name } | Select-Object -First 1
-      if ($pp) {
-        try { $path = $pp.Path } catch {}
-        try { $title = $pp.Description } catch {}
+      $first = $true
+      foreach ($cand in @($procs.Values | Where-Object { $_.ProcessName -eq $g.Name } | Select-Object -First 4)) {
+        try { $path = $cand.Path } catch {}
+        if (-not $path) { try { $path = $cand.MainModule.FileName } catch {} }
+        if (-not $path -and $first) { try { $path = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $cand.Id) -ErrorAction Stop).ExecutablePath } catch {} }
+        $first = $false
+        if (-not $title) { try { $title = $cand.Description } catch {} }
+        if ($path) { break }
       }
       if ($path) { $script:appPaths[$g.Name.ToLowerInvariant()] = $path }
       $res += [pscustomobject]@{ name = $g.Name; title = $title; count = $g.Count; icon = [bool]$path }
@@ -503,23 +535,25 @@ function Get-NetApps {
 # Иконка программы из её .exe — в PNG
 function Get-AppIcon([string]$name) {
   $key = ([string]$name).ToLowerInvariant()
-  if ($script:iconCache.ContainsKey($key)) { return $script:iconCache[$key] }
+  if ($script:iconCache.ContainsKey($key)) { return ,$script:iconCache[$key] }
   $bytes = $null
   $path = $script:appPaths[$key]
-  if ($path) {
+  if (-not $path) { $script:iconErr[$key] = 'Windows не показывает, где лежит эта программа' }
+  else {
     try {
+      if (-not $script:drawingLoaded) { Add-Type -AssemblyName System.Drawing; $script:drawingLoaded = $true }
       $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($path)
-      if ($ico) {
-        $bmp = $ico.ToBitmap()
-        $ms = New-Object System.IO.MemoryStream
-        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-        $bytes = $ms.ToArray()
-        $ms.Dispose(); $bmp.Dispose(); $ico.Dispose()
-      }
-    } catch {}
+      if (-not $ico) { throw 'в файле нет иконки' }
+      $bmp = $ico.ToBitmap()
+      $ms = New-Object System.IO.MemoryStream
+      $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+      $bytes = $ms.ToArray()
+      $ms.Dispose(); $bmp.Dispose(); $ico.Dispose()
+    } catch { $script:iconErr[$key] = [string]$_.Exception.Message }
   }
-  $script:iconCache[$key] = $bytes
-  return $bytes
+  # удачные иконки запоминаем, неудачи — нет (вдруг в следующий раз получится)
+  if ($bytes) { $script:iconCache[$key] = $bytes }
+  return ,$bytes
 }
 
 # ---------- HTTP ----------
@@ -557,8 +591,14 @@ function Invoke-Request($ctx) {
   switch ($path) {
     '/api/ping' { Send-Json $ctx ([ordered]@{ app = 'svet-i-set'; v = 1; sv = $ServerVersion }); return }
     '/api/appicon' {
-      $b = Get-AppIcon ([string]$ctx.Request.QueryString['n'])
-      if ($b) { Send-Bytes $ctx $b 'image/png' } else { Send-Text $ctx 'нет иконки' 404 }
+      $n = [string]$ctx.Request.QueryString['n']
+      $b = Get-AppIcon $n
+      if ($b -and $b.Length -gt 0) { Send-Bytes $ctx ([byte[]]$b) 'image/png' }
+      else {
+        $why = $script:iconErr[$n.ToLowerInvariant()]
+        if (-not $why) { $why = 'иконка не найдена' }
+        Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject ([ordered]@{ error = $why }) -Compress))) 'application/json; charset=utf-8' 404
+      }
       return
     }
     '/api/update' { Start-AppUpdate; Send-Json $ctx ([ordered]@{ started = $true }); return }
@@ -577,7 +617,7 @@ function Invoke-Request($ctx) {
     '/api/stats' { Send-Json $ctx (Get-Stats); return }
     '/api/apps' { Send-Json $ctx ([ordered]@{ apps = @(Get-NetApps) }); return }
     '/api/diag' { Send-Json $ctx (Get-Diag); return }
-    '/api/devices' { Send-Json $ctx (Get-LanDevices); return }
+    '/api/devices' { Send-Json $ctx (Get-LanDevices ([bool]$ctx.Request.QueryString['force'])); return }
     '/api/wifi-scan' { Send-Json $ctx (Get-WifiScan); return }
     '/api/stop' {
       Send-Json $ctx ([ordered]@{ ok = $true })
@@ -598,13 +638,37 @@ function Invoke-Request($ctx) {
   Send-Bytes $ctx ([IO.File]::ReadAllBytes($full)) $type
 }
 
-# Порт 8787; если занят чужой программой — следующий.
-$listener = $null
-$port = $null
-foreach ($p in $PreferredPort..($PreferredPort + 10)) {
+# Порт 8787. Если занят — это либо уже запущенный InTouch (тогда просто открываем окно),
+# либо чужая программа (тогда берём следующий порт).
+function Start-Listener([int]$p) {
   $l = New-Object System.Net.HttpListener
   $l.Prefixes.Add("http://localhost:$p/")
-  try { $l.Start(); $listener = $l; $port = $p; break } catch { try { $l.Close() } catch {} }
+  try { $l.Start(); return $l } catch { try { $l.Close() } catch {}; return $null }
+}
+$listener = $null
+$port = $null
+# после самообновления старый сервер ещё пару секунд держит порт — подождём его
+$tries = 1
+if ($NoBrowser) { $tries = 12 }
+for ($i = 0; $i -lt $tries -and -not $listener; $i++) {
+  $listener = Start-Listener $PreferredPort
+  if (-not $listener -and $i -lt $tries - 1) { Start-Sleep -Milliseconds 500 }
+}
+if ($listener) { $port = $PreferredPort }
+else {
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/ping" -TimeoutSec 2
+    if ($r.Content -match 'svet-i-set') {
+      # InTouch уже работает: просим его проверить обновления и открываем окно
+      try { Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$PreferredPort/api/update" -TimeoutSec 2 | Out-Null } catch {}
+      if (-not $NoBrowser) { Open-AppWindow "http://localhost:$PreferredPort/" }
+      exit
+    }
+  } catch {}
+  foreach ($p in ($PreferredPort + 1)..($PreferredPort + 10)) {
+    $listener = Start-Listener $p
+    if ($listener) { $port = $p; break }
+  }
 }
 if (-not $listener) {
   # окна консоли не видно, поэтому сообщаем всплывающим окном
@@ -619,9 +683,12 @@ Write-Host "  Адрес: $url, версия $ServerVersion"
 Write-Host '  Когда окно приложения закрыто, сервер выключается сам.'
 Write-Host ''
 if (-not $NoBrowser) { Open-AppWindow $url }
+# окно уже открывается — теперь можно заняться ярлыками
+Update-Shortcuts
 
 $lastHit = Get-Date
-$lastUpdate = Get-Date
+# проверка обновлений — через 15 секунд после запуска (чтобы не мешать открытию), потом раз в час
+$lastUpdate = (Get-Date).AddHours(-1).AddSeconds(15)
 try {
   while ($listener.IsListening -and -not $script:stopRequested) {
     $task = $listener.GetContextAsync()

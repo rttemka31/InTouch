@@ -81,9 +81,8 @@ function render() {
     bar.style.width = Math.max(1, pct) + '%';
     bar.className = pct > 80 ? 'high' : pct > 50 ? 'mid' : '';
     const word = pct > 80 ? 'сеть загружена почти полностью' : pct > 50 ? 'сеть заметно загружена' : pct > 15 ? 'сеть немного загружена' : 'сеть почти свободна';
-    $('#pcLoadTxt').textContent = cap.src === 'test'
-      ? `Занято ${Math.round(pct)}% канала — ${word}. Канал: ${fmtMbit(cap.d)} Мбит/с по замеру скорости.`
-      : `Занято ${Math.round(pct)}% скорости связи с роутером (${fmtMbit(cap.d)} Мбит/с). Измерь скорость интернета ниже — процент станет точнее.`;
+    $('#pcLoadTxt').textContent = `Занято ${Math.round(pct)}% канала (${fmtMbit(cap.d)} Мбит/с) — ${word}`;
+    $('#pcLoadTxt').title = cap.src === 'test' ? 'Канал — по последнему замеру скорости' : 'Канал — скорость связи с роутером. Измерь скорость интернета, чтобы процент был точнее.';
   } else {
     bar.style.width = '0';
     $('#pcLoadTxt').textContent = '';
@@ -139,33 +138,48 @@ async function loadApps() {
     $('#pcApps').innerHTML = apps.length
       ? apps.map(x => {
         const nice = APP_NAMES[String(x.name).toLowerCase()] || x.title || x.name;
-        const ph = placeholder(nice);
+        const ph = placeholder(nice, x.name);
         const icon = x.icon
-          ? `<img class="app-ic" src="api/appicon?n=${encodeURIComponent(x.name)}" alt="" data-l="${esc(ph.l)}" data-h="${ph.h}">`
-          : `<span class="app-ic ph" style="--h:${ph.h}">${esc(ph.l)}</span>`;
+          ? `<img class="app-ic" src="api/appicon?n=${encodeURIComponent(x.name)}" alt="" data-n="${esc(x.name)}" data-nice="${esc(nice)}">`
+          : badge(ph, 'Windows не показывает, где лежит эта программа');
         return `<li class="app">${icon}<span class="l-main">${esc(nice)}</span><span class="l-val">${x.count} ${plural(x.count)}</span></li>`;
       }).join('')
       : '<li class="empty">Нет данных</li>';
-    // иконки, которые не загрузились, заменяем заглушкой с буквой
-    $$('#pcApps img.app-ic').forEach(img => img.addEventListener('error', () => {
-      const span = document.createElement('span');
-      span.className = 'app-ic ph';
-      span.style.setProperty('--h', img.dataset.h);
-      span.textContent = img.dataset.l;
-      img.replaceWith(span);
+    // иконки, которые не загрузились, заменяем значком; причину видно при наведении
+    $$('#pcApps img.app-ic').forEach(img => img.addEventListener('error', async () => {
+      const holder = document.createElement('span');
+      holder.innerHTML = badge(placeholder(img.dataset.nice, img.dataset.n), '');
+      const el = holder.firstChild;
+      img.replaceWith(el);
+      try { const r = await fetch(img.src); const j = await r.json(); if (j.error) el.title = 'Иконка не загрузилась: ' + j.error; } catch (e) { /* нет причины */ }
     }, { once: true }));
   } catch (e) {
     $('#pcApps').innerHTML = '<li class="empty">Не получилось узнать</li>';
   }
 }
 
-// Заглушка: первая буква и свой цвет для каждой программы
-function placeholder(name) {
-  const s = String(name || '?');
+// Значки популярных программ (если настоящую иконку достать не вышло)
+const BRANDS = {
+  chrome: ['🌐', '#4285F4'], msedge: ['🌊', '#0C59A4'], firefox: ['🦊', '#E66000'], opera: ['O', '#FF1B2D'],
+  browser: ['Я', '#FC3F1D'], brave: ['🦁', '#FB542B'], telegram: ['✈️', '#2AABEE'], discord: ['🎮', '#5865F2'],
+  steam: ['🎮', '#1B2838'], steamwebhelper: ['🎮', '#1B2838'], spotify: ['🎵', '#1DB954'], zoom: ['🎥', '#2D8CFF'],
+  teams: ['👥', '#5059C9'], 'ms-teams': ['👥', '#5059C9'], skype: ['S', '#00AFF0'], whatsapp: ['💬', '#25D366'],
+  viber: ['📞', '#7360F2'], onedrive: ['☁️', '#0078D4'], dropbox: ['📦', '#0061FF'], qbittorrent: ['⬇️', '#2F67BA'],
+  utorrent: ['⬇️', '#78B13F'], epicgameslauncher: ['E', '#2A2A2A'], 'battle.net': ['⚔️', '#148EFF'], code: ['⌨️', '#007ACC'],
+  slack: ['#', '#4A154B'], obs64: ['⏺', '#302E31'], svchost: ['🪟', '#0078D4'], system: ['🪟', '#0078D4'],
+  'система': ['🪟', '#0078D4'], searchhost: ['🔍', '#0078D4'], powershell: ['⚡', '#11141B'], explorer: ['📁', '#F2B705'],
+};
+
+// Значок: фирменный цвет популярной программы или первая буква на «своём» цвете
+function placeholder(nice, name) {
+  const b = BRANDS[String(name || '').toLowerCase()];
+  if (b) return { l: b[0], bg: b[1] };
+  const s = String(nice || name || '?');
   let h = 0;
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return { l: s.trim().charAt(0).toUpperCase() || '?', h };
+  return { l: s.trim().charAt(0).toUpperCase() || '?', bg: `hsl(${h} 55% 45%)` };
 }
+const badge = (ph, why) => `<span class="app-ic ph" style="background:${ph.bg}"${why ? ` title="${esc(why)}"` : ''}>${esc(ph.l)}</span>`;
 
 function plural(n) {
   const a = n % 10, b = n % 100;

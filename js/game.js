@@ -77,12 +77,27 @@ function lightNext(quiet) {
   if (visible) { renderShop(); updateUI(); }
 }
 
+// Сколько штук купить и сколько это стоит: ×1, ×10 или «Макс» (сколько хватает энергии)
+let buyQty = s.buyQty || 1;
+function bulk(p) {
+  const owned = s.prod[p.id];
+  const unit = k => Math.ceil(p.cost * Math.pow(G.PROD_GROWTH, owned + k));
+  if (buyQty === 'max') {
+    let n = 0, total = 0;
+    while (n < 1000 && total + unit(n) <= s.energy) { total += unit(n); n++; }
+    return n ? { n, total } : { n: 1, total: unit(0) };
+  }
+  let total = 0;
+  for (let k = 0; k < buyQty; k++) total += unit(k);
+  return { n: buyQty, total };
+}
+
 function buyProducer(id) {
   const p = G.PRODUCERS.find(x => x.id === id);
-  const c = G.prodCost(s, p);
-  if (s.energy < c) return;
-  s.energy -= c;
-  s.prod[id]++;
+  const { n, total } = bulk(p);
+  if (s.energy < total) return;
+  s.energy -= total;
+  s.prod[id] += n;
   vibrate(12);
   persist();
   renderShop();
@@ -123,11 +138,11 @@ function renderShop() {
   const best = bestProducer();
   lastBest = best;
   $('#gShop').innerHTML = G.PRODUCERS.slice(0, revealCount()).map(p => {
-    const c = G.prodCost(s, p);
+    const b = bulk(p);
     return `<li${p.id === best ? ' class="best"' : ''}><div class="s-i">${p.icon}</div>` +
       `<div><div class="s-n">${esc(p.name)}${p.id === best ? ' <span class="tag">выгодно</span>' : ''}</div>` +
       `<div class="s-d">+${fmtWh(p.e * G.mult(s))}/с · есть ${s.prod[p.id]}</div></div>` +
-      `<button class="btn" data-buy="${p.id}" ${s.energy < c ? 'disabled' : ''}>Купить<small>⚡ ${fmtWh(c)}</small></button></li>`;
+      `<button class="btn" data-buy="${p.id}" ${s.energy < b.total ? 'disabled' : ''}><span class="bq">Купить${b.n > 1 ? ' ×' + b.n : ''}</span><small>⚡ ${fmtWh(b.total)}</small></button></li>`;
   }).join('');
 }
 
@@ -171,8 +186,15 @@ function updateUI() {
 
   if (bestProducer() !== lastBest) renderShop();
   else $$('#gShop [data-buy]').forEach(b => {
-    const dis = s.energy < G.prodCost(s, G.PRODUCERS.find(x => x.id === b.dataset.buy));
+    const k = bulk(G.PRODUCERS.find(x => x.id === b.dataset.buy));
+    const dis = s.energy < k.total;
     if (b.disabled !== dis) b.disabled = dis;
+    // в режиме «Макс» количество меняется вместе с энергией
+    if (buyQty === 'max') {
+      const label = 'Купить' + (k.n > 1 ? ' ×' + k.n : '');
+      const q = b.querySelector('.bq');
+      if (q.textContent !== label) { q.textContent = label; b.querySelector('small').textContent = '⚡ ' + fmtWh(k.total); }
+    }
   });
 }
 
@@ -503,6 +525,18 @@ export function init() {
   $('#gShop').addEventListener('click', e => {
     const b = e.target.closest('button[data-buy]');
     if (b && !b.disabled) buyProducer(b.dataset.buy);
+  });
+  const seg = $('#gBuyMode');
+  const markQty = () => seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', String(buyQty) === x.dataset.q));
+  markQty();
+  seg.addEventListener('click', e => {
+    const q = e.target.closest('[data-q]')?.dataset.q;
+    if (!q) return;
+    buyQty = q === 'max' ? 'max' : Number(q);
+    s.buyQty = buyQty;
+    persist();
+    markQty();
+    renderShop();
   });
   $('#gAuto').addEventListener('change', e => {
     s.auto = e.target.checked;

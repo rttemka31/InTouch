@@ -14,7 +14,6 @@ const TILES = [
   { id: 'net', go: 'net', label: '🌐 Интернет', wideOnPhone: true },
   { id: 'power', go: 'power', label: '💡 Свет' },
   { id: 'ping', go: 'net', label: '📶 Пинг', spark: true },
-  { id: 'stab', go: 'net', label: '📉 Стабильность' },
   { id: 'down', go: 'net', label: '⬇️ Скачивание', pc: true, spark: true },
   { id: 'up', go: 'net', label: '⬆️ Отдача', pc: true, spark: true },
   { id: 'load', go: 'net', label: '📊 Загрузка сети', pc: true, bar: true },
@@ -25,7 +24,6 @@ const TILES = [
   { id: 'ip', go: '', label: '🌍 IP-адрес' },
   { id: 'ups', go: 'power', label: '🔋 ИБП', hide: true },
   { id: 'lan', go: 'net', label: '👥 Кто в сети', pc: true },
-  { id: 'gw', go: 'net', label: '🏠 Пинг до роутера', pc: true },
   { id: 'link', go: 'net', label: '📡 Подключение' },
 ];
 
@@ -96,9 +94,13 @@ export function render() {
   // пинг
   const ok = net.samples.filter(s => s.v != null).slice(-10);
   const avg = ok.length ? Math.round(ok.reduce((a, s) => a + s.v, 0) / ok.length) : null;
+  // пинг вместе со стабильностью: джиттер и потери пакетов
+  const stb = stability();
+  const sw = stabilityWord(stb);
+  const stabTxt = stb.loss != null ? `потери ${String(stb.loss).replace('.', ',')}%` + (stb.jitter != null ? ` · джиттер ${String(stb.jitter).replace('.', ',')}` : '') : '';
   set('ping', net.ping != null ? net.ping + unit('мс') : '—',
-    net.ping != null ? qualityWord(net.ping) + (avg != null ? ' · средний ' + avg : '') : 'нет ответа',
-    net.ping == null ? (st === false ? 'bad' : '') : net.ping > 250 ? 'warn' : '');
+    net.ping != null ? (stabTxt || qualityWord(net.ping) + (avg != null ? ' · средний ' + avg : '')) : 'нет ответа',
+    net.ping == null ? (st === false ? 'bad' : '') : net.ping > 250 || sw.cls === 'bad' ? 'warn' : sw.cls === 'warn' ? 'warn' : '');
   spark($('#t-ping-c'), [{ pts: net.samples.slice(-60), color: accent }]);
 
   // компьютер: нагрузка, роутер
@@ -124,18 +126,19 @@ export function render() {
       bar.style.width = Math.max(2, pct) + '%';
       bar.className = pct > 80 ? 'high' : pct > 50 ? 'mid' : '';
     } else set('load', '—', 'измерь скорость интернета');
-    const gp = d.gwPing;
-    set('gw', gp == null ? '—' : gp < 0 ? 'нет' : gp + unit('мс'), gp == null ? 'роутер не найден' : gp < 0 ? 'роутер не отвечает' : gp <= 10 ? 'отлично' : gp <= 50 ? 'нормально' : 'медленно', gp != null && gp < 0 ? 'bad' : gp > 50 ? 'warn' : '');
   }
 
   // подключение: на компьютере — Wi-Fi или кабель, на телефоне — тип сети
   const a = d && d.adapter;
+  const gp = d ? d.gwPing : null;
+  const gwTxt = gp == null ? '' : gp < 0 ? ' · роутер не отвечает' : ' · роутер ' + gp + ' мс';
+  const gwBad = gp != null && gp < 0 ? 'bad' : '';
   if (a && a.kind === 'wifi' && d.wifi && d.wifi.signal != null) {
-    set('link', d.wifi.signal + unit('%'), 'Wi-Fi' + (d.wifi.ssid ? ' · ' + d.wifi.ssid : ''), d.wifi.signal < 40 ? 'warn' : '');
+    set('link', d.wifi.signal + unit('%'), 'Wi-Fi' + (d.wifi.ssid ? ' ' + d.wifi.ssid : '') + gwTxt, gwBad || (d.wifi.signal < 40 ? 'warn' : ''));
   } else if (a && a.kind === 'ethernet') {
-    set('link', 'Кабель', a.speed ? fmtMbit(a.speed / 1e6) + ' Мбит/с до роутера' : '');
+    set('link', 'Кабель', (a.speed ? fmtMbit(a.speed / 1e6) + ' Мбит/с' : 'подключено') + gwTxt, gwBad);
   } else if (a && a.kind === 'wifi') {
-    set('link', 'Wi-Fi', 'сигнал скрыт Windows');
+    set('link', 'Wi-Fi', 'сигнал скрыт Windows' + gwTxt, gwBad);
   } else {
     const ci = connInfo();
     set('link', ci.type, ci.label);
@@ -156,12 +159,6 @@ export function render() {
   set('power', ps.value, ps.sub, ps.cls);
   const pl = planSummary();
   set('plan', pl.value, pl.sub, pl.cls);
-
-  // стабильность: потери пакетов и джиттер
-  const stb = stability();
-  const sw = stabilityWord(stb);
-  set('stab', stb.loss != null ? String(stb.loss).replace('.', ',') + unit('% потерь') : '—',
-    (stb.jitter != null ? 'джиттер ' + String(stb.jitter).replace('.', ',') + ' мс · ' : '') + sw.text, sw.cls === 'good' ? '' : sw.cls);
 
   // где поломка
   const r = diag.result;

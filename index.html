@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">⚡</span>InTouch</div>
+  <div class="brand"><img class="logo" src="icons/icon-192.png" alt="" width="30" height="30">InTouch</div>
   <div class="pills">
     <button class="pill load" id="pillLoad" data-go="home" hidden><span></span></button>
     <button class="pill" id="pillNet" data-go="net"><i class="dot"></i><span>Сеть…</span></button>
@@ -29,9 +29,8 @@
 <main id="main">
   <!-- ================= ГЛАВНАЯ ================= -->
   <section class="tab active" id="tab-home" aria-label="Главное">
-    <div class="home-head">
+    <div class="home-head" title="Нажми на плитку, чтобы открыть подробности">
       <h2>🏠 Всё главное</h2>
-      <span class="hint" id="homeHint">Нажми на плитку, чтобы открыть подробности.</span>
     </div>
     <div class="home-grid" id="homeGrid"></div>
   </section>
@@ -83,30 +82,28 @@
       <div id="diagBody"></div>
     </div>
 
-    <div class="card">
-      <div class="card-h"><h2>📈 Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
+    <div class="card" id="pingCard">
+      <div class="card-h"><h2 title="График можно листать. Красное — интернета не было.">📈 Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
       <div class="chart-box">
         <div class="chart-scroll"><canvas class="chart" id="pingChart" aria-label="График пинга"></canvas></div>
         <div class="chart-axis" id="pingAxis"></div>
       </div>
-      <p class="hint" data-desk="← Листай график мышкой. Красное — интернета не было.">← Листай график пальцем. Красное — интернета не было.</p>
     </div>
 
-    <div class="card">
-      <div class="card-h"><h2>🕐 Интернет по часам</h2></div>
+    <div class="card" id="hoursCard">
+      <div class="card-h"><h2 title="Зелёный — быстро, жёлтый — средне, красный — медленно. Красная точка — в этот час интернет пропадал.">🕐 Интернет по часам</h2></div>
       <div class="hbars" id="hourNetBars"></div>
-      <p class="hint legend"><i class="lg good"></i>быстро <i class="lg warn"></i>средне <i class="lg bad"></i>медленно · красная точка — пропадал</p>
       <p class="hint" id="hourNetText"></p>
     </div>
 
-    <div class="card">
+    <div class="card" id="speedCard">
       <div class="card-h"><h2>🚀 Скорость</h2></div>
       <div class="speed">
         <div class="speed-v"><span id="spDown">—</span><small>Мбит/с ↓ загрузка</small></div>
         <div class="speed-v"><span id="spUp">—</span><small>Мбит/с ↑ отдача</small></div>
       </div>
       <button class="btn wide" id="spStart">Измерить скорость</button>
-      <label class="row-field auto-row">Мерить автоматически
+      <label class="row-field auto-row" title="Один замер тратит до 18 МБ. Автозамер работает только по Wi-Fi или кабелю.">Мерить автоматически
         <select id="autoSpeed">
           <option value="0">выкл</option>
           <option value="30">раз в 30 мин</option>
@@ -114,14 +111,13 @@
           <option value="180">раз в 3 часа</option>
         </select>
       </label>
-      <p class="hint" id="spHint">Один замер тратит до 18 МБ. Автозамер работает только по Wi-Fi.</p>
       <details class="more" id="spMore">
         <summary>История замеров</summary>
         <ul class="list compact" id="spHistory"></ul>
       </details>
     </div>
 
-    <div class="card">
+    <div class="card" id="outCard">
       <div class="card-h"><h2>📵 Пропадания интернета</h2></div>
       <div class="stats" id="netStats"></div>
       <ul class="list" id="netLog"></ul>
@@ -164,9 +160,9 @@
       <div class="load-bar"><i id="upsBar"></i></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="monCard">
       <div class="card-h"><h2>🌙 Режим монитора</h2></div>
-      <p class="hint first" data-desk="Экран не погаснет, и время отключений запишется точно. Ноутбук держи на зарядке.">Поставь телефон на зарядку и включи. Экран не погаснет, и время отключений запишется точно.</p>
+      <p class="hint first">Экран не гаснет, время отключений записывается точно.</p>
       <button class="btn wide" id="monitorBtn">Включить режим монитора</button>
       <details class="more">
         <summary>Отметить свет вручную</summary>
@@ -177,20 +173,19 @@
       </details>
     </div>
 
-    <div class="card">
-      <div class="card-h"><h2>🕯️ Без света</h2></div>
+    <div class="card" id="barsCard">
+      <div class="card-h"><h2 title="Последние 30 дней, столбики можно листать">🕯️ Без света</h2></div>
       <div class="stats" id="powStats"></div>
       <div class="bars-scroll" id="powBarsScroll"><div class="bars" id="powBars"></div></div>
-      <p class="hint">← Листай: здесь последние 30 дней.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="heatCard">
       <div class="card-h"><h2>🕐 Когда пропадает свет</h2></div>
       <div class="heatmap" id="hourPowerMap"></div>
       <p class="hint" id="hourPowerText"></p>
     </div>
 
-    <div class="card">
+    <div class="card" id="logCard">
       <div class="card-h"><h2>📒 Журнал отключений</h2></div>
       <ul class="list" id="powLog"></ul>
       <details class="more" id="powMore" hidden>
@@ -248,7 +243,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="schedCard">
       <div class="card-h"><h2>✏️ Мой график</h2></div>
       <ul class="list" id="schedList"></ul>
       <button class="btn wide" id="schedAddBtn">＋ Добавить отключение</button>
@@ -281,7 +276,7 @@
       <button class="btn ghost wide" id="notifBtn">Разрешить уведомления</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="checkCard">
       <div class="card-h"><h2>✅ Чек-лист перед отключением</h2><span class="badge" id="checkCount"></span></div>
       <ul class="checklist" id="checkList"></ul>
       <button class="btn ghost small reset-btn" id="checkReset" hidden>Снять все отметки</button>
@@ -329,7 +324,11 @@
 
     </div>
     <div class="game-right">
-    <h3 class="sub-h">⚙️ Генераторы <small>сами добывают энергию</small></h3>
+    <div class="sub-row"><h3 class="sub-h">⚙️ Генераторы</h3>
+      <div class="seg buy-seg" id="gBuyMode" role="radiogroup" aria-label="Сколько покупать">
+        <button data-q="1" class="on">×1</button><button data-q="10">×10</button><button data-q="max">Макс</button>
+      </div>
+    </div>
     <ul class="shop" id="gShop"></ul>
 
     <div class="card game-foot">
@@ -354,7 +353,7 @@
       <p class="hint">Если Windows покажет синее окно «Система Windows защитила ваш компьютер», нажми «Подробнее» → «Выполнить в любом случае».</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="themeCard">
       <div class="card-h"><h2>🎨 Оформление</h2></div>
       <div class="seg" id="themeSeg">
         <button data-theme="auto">Авто</button>
@@ -363,7 +362,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="signalCard">
       <div class="card-h"><h2>🔔 Сигналы</h2></div>
       <label class="switch"><input type="checkbox" id="optSound"><span>Звук</span></label>
       <label class="switch"><input type="checkbox" id="optVibro"><span>Вибрация</span></label>
@@ -372,7 +371,7 @@
       <button class="btn ghost small" id="testAlert">Проверить сигнал</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="netSetCard">
       <div class="card-h"><h2>🌐 Интернет</h2></div>
       <label class="switch"><input type="checkbox" id="optHideIp"><span>Скрывать IP-адрес на «Главной»</span></label>
       <label class="row-field">Проверять каждые
@@ -385,7 +384,7 @@
       </label>
     </div>
 
-    <div class="card">
+    <div class="card" id="voltSetCard">
       <div class="card-h"><h2>⚡ Норма напряжения</h2></div>
       <div class="time-row">
         <label>от <input type="number" inputmode="numeric" id="optVMin" min="100" max="240"> В</label>
@@ -394,7 +393,7 @@
       <p class="hint">Норма для сети 230 В ± 10% — примерно 207–253 В.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="dataCard">
       <div class="card-h"><h2>💾 Данные</h2></div>
       <p class="hint first" data-desk="Всё хранится только на этом компьютере. Иногда сохраняй копию, чтобы ничего не потерять.">Всё хранится только в этом телефоне. Иногда сохраняй копию, чтобы ничего не потерять.</p>
       <div class="btn-row">
@@ -406,7 +405,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="helpCard">
       <div class="card-h"><h2>❓ Помощь</h2></div>
       <button class="btn ghost wide" id="helpBtn">👋 Как пользоваться</button>
       <button class="btn ghost wide" id="updCheck">🔄 Проверить обновления</button>
@@ -443,7 +442,7 @@
 
 <div class="welcome" id="welcome" hidden>
   <div class="welcome-card" role="dialog" aria-labelledby="welcomeTitle">
-    <div class="w-logo">⚡</div>
+    <img class="w-logo" src="icons/icon-192.png" alt="" width="56" height="56">
     <h2 id="welcomeTitle">Привет! Вот что тут есть</h2>
     <ul class="w-list">
       <li><span>🏠</span><div><b>Главная</b><br>Все главные цифры на одном экране: пинг, скорость, свет, график.</div></li>
