@@ -1,6 +1,6 @@
 // Раздел «Сеть»: есть ли интернет, пинг, скорость, журнал пропаданий.
 import {
-  $, load, save, settings, saveSettings, on, emit, fmtDur, fmtDurShort, fmtDayTime, fmtTime, fmtSpeed, esc,
+  $, load, save, settings, saveSettings, on, emit, DOWN, UP, fmtDur, fmtDurShort, fmtDayTime, fmtTime, fmtSpeed, esc,
   alertUser, prevSeen, toast,
 } from './util.js';
 import { lineChart } from './chart.js';
@@ -344,7 +344,7 @@ function renderLog() {
 function renderSpeeds() {
   const list = $('#spHistory');
   list.innerHTML = net.speeds.map(s =>
-    `<li><span class="l-sub">${esc(fmtDayTime(s.t))}${s.a ? ' · авто' : ''}</span><span class="l-val">↓ ${fmtSpeed(s.d)} · ↑ ${s.u != null ? fmtSpeed(s.u) : '—'} Мбит/с</span></li>`,
+    `<li><span class="l-sub">${esc(fmtDayTime(s.t))}${s.a ? ' · авто' : ''}</span><span class="l-val">${DOWN} ${fmtSpeed(s.d)} · ${UP} ${s.u != null ? fmtSpeed(s.u) : '—'} Мбит/с</span></li>`,
   ).join('') || '<li class="empty">Замеров пока не было</li>';
   if (net.speeds[0]) {
     $('#spDown').textContent = fmtSpeed(net.speeds[0].d);

@@ -719,3 +719,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .sub-row .sub-h { margin: 0; }
 .buy-seg { padding: 2px; }
 .buy-seg button { padding: 5px 12px; font-size: 14px; }
+
+/* ---------- жирные стрелки ↓ ↑ ---------- */
+.arr { display: inline-block; width: 0.95em; height: 0.95em; vertical-align: -0.12em; flex: none; }
+.chart-tip .arr { width: 1em; height: 1em; }

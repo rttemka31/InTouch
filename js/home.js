@@ -1,6 +1,6 @@
 // Раздел «Главная»: все главные цифры в одном месте крупными плитками.
 // Нажатие на плитку открывает подробный раздел.
-import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast } from './util.js';
+import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast, DOWN } from './util.js';
 import { ipInfo, maskIp } from './ip.js';
 import { net, downtime, connInfo, qualityWord, runSpeedTest, isSpeedBusy, stability, stabilityWord } from './net.js';
 import { power, summary as powerSummary, upsSummary } from './power.js';
@@ -151,7 +151,7 @@ export function render() {
   btn.disabled = busy;
   btn.textContent = busy ? 'Меряю…' : 'Измерить скорость';
   if (busy) set('speed', 'Меряю…', 'подожди несколько секунд');
-  else if (sp) set('speed', '↓ ' + fmtSpeed(sp.d) + unit('Мбит/с'), '↑ отдача ' + (sp.u != null ? fmtSpeed(sp.u) : '—') + ' · замер ' + fmtDurShort(now - sp.t) + ' назад');
+  else if (sp) set('speed', DOWN + ' ' + fmtSpeed(sp.d) + unit('Мбит/с'), 'отдача ' + (sp.u != null ? fmtSpeed(sp.u) : '—') + ' · замер ' + fmtDurShort(now - sp.t) + ' назад');
   else set('speed', '—', 'ещё не измеряли');
 
   // свет и график

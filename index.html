@@ -57,8 +57,8 @@
     <div class="card pc" id="pcCard" hidden>
       <div class="card-h"><h2>💻 Нагрузка на сеть</h2><span class="badge" id="pcAdapter"></span></div>
       <div class="speed">
-        <div class="speed-v"><span id="pcRx">0</span><small>Мбит/с ↓ скачивает</small></div>
-        <div class="speed-v"><span id="pcTx">0</span><small>Мбит/с ↑ отдаёт</small></div>
+        <div class="speed-v"><span id="pcRx">0</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6v8.2M2.4 6.4 6 10l3.6-3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с скачивает</small></div>
+        <div class="speed-v"><span id="pcTx">0</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4V2.2M2.4 5.6 6 2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с отдаёт</small></div>
       </div>
       <div class="load-bar"><i id="pcLoadBar"></i></div>
       <div class="load-txt" id="pcLoadTxt"></div>
@@ -99,8 +99,8 @@
     <div class="card" id="speedCard">
       <div class="card-h"><h2>🚀 Скорость</h2></div>
       <div class="speed">
-        <div class="speed-v"><span id="spDown">—</span><small>Мбит/с ↓ загрузка</small></div>
-        <div class="speed-v"><span id="spUp">—</span><small>Мбит/с ↑ отдача</small></div>
+        <div class="speed-v"><span id="spDown">—</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6v8.2M2.4 6.4 6 10l3.6-3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с загрузка</small></div>
+        <div class="speed-v"><span id="spUp">—</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4V2.2M2.4 5.6 6 2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с отдача</small></div>
       </div>
       <button class="btn wide" id="spStart">Измерить скорость</button>
       <label class="row-field auto-row" title="Один замер тратит до 18 МБ. Автозамер работает только по Wi-Fi или кабелю.">Мерить автоматически

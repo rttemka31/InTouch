@@ -29,7 +29,6 @@ $ServerVersion = '?'
 try { $ServerVersion = (Get-Content -LiteralPath (Join-Path $AppDir 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json).v } catch {}
 $ServerHash = ''
 try { $ServerHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash } catch {}
-$script:updJob = $null
 $script:restart = $false
 
 function Write-Info([string]$text) { Write-Host ('[{0:HH:mm:ss}] {1}' -f (Get-Date), $text) }
@@ -53,47 +52,123 @@ function Open-AppWindow([string]$url) {
   } catch { Start-Process $url }
 }
 
-# ---------- обновление в фоне: приложение увидит новый version.json и предложит обновиться ----------
+# ---------- обновление: скачиваем прямо в этом процессе, без фоновых PowerShell ----------
+# (раньше каждое обновление запускало отдельный powershell.exe — они могли копиться и съедать память)
 # Результат каждой проверки пишется в %LOCALAPPDATA%\SvetISet\update.log
 $LogFile = Join-Path (Split-Path -Parent $AppDir) 'update.log'
 $script:lastUpdateStart = [DateTime]::MinValue
+$script:upd = $null
 
-function Start-AppUpdate {
-  if (([DateTime]::Now - $script:lastUpdateStart).TotalSeconds -lt 30) { return }
-  $script:lastUpdateStart = [DateTime]::Now
-  $script:updJob = Start-Job -ArgumentList $RepoZip, $AppDir, $LogFile -ScriptBlock {
-    param($zipUrl, $dir, $log)
-    $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
-    try {
-      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-      $ProgressPreference = 'SilentlyContinue'
-      $tmp = Join-Path $env:TEMP ('svetiset-' + [guid]::NewGuid().ToString('N'))
-      New-Item -ItemType Directory -Path $tmp | Out-Null
-      $zip = Join-Path $tmp 'app.zip'
-      Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $zip -TimeoutSec 30
-      Expand-Archive -Path $zip -DestinationPath $tmp -Force
-      $src = Get-ChildItem -Path $tmp -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'index.html') } | Select-Object -First 1
-      if (-not $src) { throw 'в архиве нет файлов приложения' }
-      & robocopy.exe $src.FullName $dir /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-      if ($LASTEXITCODE -ge 8) { throw ('robocopy вернул код ' + $LASTEXITCODE) }
-      $ver = '?'
-      try { $ver = (Get-Content -LiteralPath (Join-Path $src.FullName 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json).v } catch {}
-      Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
-      Add-Content -LiteralPath $log -Encoding UTF8 -Value ($stamp + ' · скачана версия ' + $ver)
-    } catch {
-      Add-Content -LiteralPath $log -Encoding UTF8 -Value ($stamp + ' · ошибка: ' + $_.Exception.Message)
-    }
-  }
+function Write-UpdLog([string]$text) {
+  try { Add-Content -LiteralPath $LogFile -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm') + ' · ' + $text) } catch {}
 }
 
-# Обновление закончилось и server.ps1 изменился — пора перезапуститься новой версией.
-function Test-ServerUpdated {
-  if (-not $script:updJob -or $script:updJob.State -eq 'Running') { return $false }
-  try { Remove-Job -Job $script:updJob -Force } catch {}
-  $script:updJob = $null
-  $h = ''
-  try { $h = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash } catch { return $false }
-  return [bool]($ServerHash -and $h -and $h -ne $ServerHash)
+# fromApi — запрос пришёл из приложения: такие разрешаем не чаще раза в 5 минут
+function Start-AppUpdate([bool]$fromApi = $false) {
+  if ($script:upd) { return }
+  $min = 30
+  if ($fromApi) { $min = 300 }
+  if (([DateTime]::Now - $script:lastUpdateStart).TotalSeconds -lt $min) { return }
+  $script:lastUpdateStart = [DateTime]::Now
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $tmp = Join-Path $env:TEMP ('intouch-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    $zip = Join-Path $tmp 'app.zip'
+    $wc = New-Object System.Net.WebClient
+    $script:upd = @{ task = $wc.DownloadFileTaskAsync($RepoZip, $zip); wc = $wc; zip = $zip; tmp = $tmp; started = [DateTime]::UtcNow }
+  } catch { Write-UpdLog ('ошибка: ' + $_.Exception.Message) }
+}
+
+# Вызывается из главного цикла. Скачивание закончилось — распаковываем и копируем изменившиеся файлы.
+# Возвращает $true, если изменился сам server.ps1 (тогда сервер перезапускается новой версией).
+function Step-AppUpdate {
+  $u = $script:upd
+  if (-not $u) { return $false }
+  if (-not $u.task.IsCompleted) {
+    if (([DateTime]::UtcNow - $u.started).TotalSeconds -lt 90) { return $false }
+    try { $u.wc.CancelAsync() } catch {}
+  }
+  $changed = $false
+  try {
+    if (-not $u.task.IsCompleted) { throw 'скачивание заняло больше полутора минут' }
+    if ($u.task.IsFaulted) { throw $u.task.Exception.GetBaseException() }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $out = Join-Path $u.tmp 'x'
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($u.zip, $out)
+    $src = Get-ChildItem -LiteralPath $out -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'index.html') } | Select-Object -First 1
+    if (-not $src) { throw 'в архиве нет файлов приложения' }
+    $count = 0
+    foreach ($f in Get-ChildItem -LiteralPath $src.FullName -Recurse -File) {
+      $rel = $f.FullName.Substring($src.FullName.Length).TrimStart('\')
+      $dst = Join-Path $AppDir $rel
+      $same = $false
+      if (Test-Path -LiteralPath $dst) {
+        if ((Get-Item -LiteralPath $dst).Length -eq $f.Length) {
+          $same = (Get-FileHash -LiteralPath $dst -Algorithm MD5).Hash -eq (Get-FileHash -LiteralPath $f.FullName -Algorithm MD5).Hash
+        }
+      }
+      if (-not $same) {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force | Out-Null
+        Copy-Item -LiteralPath $f.FullName -Destination $dst -Force
+        $count++
+      }
+    }
+    $ver = '?'
+    try { $ver = (Get-Content -LiteralPath (Join-Path $src.FullName 'version.json') -Raw -Encoding UTF8 | ConvertFrom-Json).v } catch {}
+    Write-UpdLog ('скачана версия ' + $ver + ', изменилось файлов: ' + $count)
+    if ($count -gt 0) {
+      $h = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
+      $changed = [bool]($ServerHash -and $h -ne $ServerHash)
+    }
+  } catch { Write-UpdLog ('ошибка: ' + $_.Exception.Message) }
+  try { $u.wc.Dispose() } catch {}
+  Remove-Item -LiteralPath $u.tmp -Recurse -Force -ErrorAction SilentlyContinue
+  $script:upd = $null
+  return $changed
+}
+
+# ---------- защита памяти ----------
+# Раз в минуту смотрим, сколько памяти занял сервер. Больше 500 МБ — перезапускаемся начисто.
+$script:memAt = Get-Date
+function Test-Memory {
+  if (((Get-Date) - $script:memAt).TotalSeconds -lt 60) { return $false }
+  $script:memAt = Get-Date
+  $ws = [System.Diagnostics.Process]::GetCurrentProcess().WorkingSet64
+  if ($ws -gt 250MB) {
+    [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
+    $ws = [System.Diagnostics.Process]::GetCurrentProcess().WorkingSet64
+  }
+  if ($ws -gt 500MB) {
+    Write-UpdLog ('сервер занял ' + [math]::Round($ws / 1MB) + ' МБ памяти — перезапускаюсь')
+    return $true
+  }
+  return $false
+}
+
+# ---------- лишние процессы ----------
+# Закрываем другие копии сервера InTouch и «осиротевшие» фоновые PowerShell от старых версий.
+function Stop-StaleServers {
+  $killed = 0
+  try {
+    $procs = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop)
+    $servers = @($procs | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like '*SvetISet*server.ps1*' })
+    $serverIds = @{}
+    foreach ($p in $servers) { $serverIds[[int]$p.ProcessId] = $true }
+    $alive = @{}
+    foreach ($p in Get-Process) { $alive[[int]$p.Id] = $true }
+    # фоновые задачи Start-Job из старых версий: их родитель — наш сервер или его уже нет
+    $jobs = @($procs | Where-Object {
+      $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -match '\s-s\s+-NoLogo\s+-NoProfile' -and
+      ($serverIds.ContainsKey([int]$_.ParentProcessId) -or -not $alive.ContainsKey([int]$_.ParentProcessId))
+    })
+    foreach ($p in @($servers + $jobs)) {
+      try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop; $killed++ } catch {}
+    }
+    if ($killed) { Write-UpdLog ('закрыто лишних процессов PowerShell: ' + $killed) }
+  } catch {}
+  return $killed
 }
 
 # ---------- ярлыки: имя InTouch и запуск без чёрного окна ----------
@@ -220,7 +295,7 @@ $script:probes = @{}
 function Step-Probe([string]$key, [string]$target) {
   if (-not $target) { return }
   if (-not $script:probes.ContainsKey($key)) {
-    $script:probes[$key] = @{ task = $null; target = $target; at = [DateTime]::MinValue; hist = New-Object System.Collections.ArrayList }
+    $script:probes[$key] = @{ task = $null; pinger = $null; target = $target; at = [DateTime]::MinValue; hist = New-Object System.Collections.ArrayList }
   }
   $p = $script:probes[$key]
   if ($p.target -ne $target) { $p.target = $target; $p.hist.Clear(); $p.task = $null }
@@ -233,16 +308,19 @@ function Step-Probe([string]$key, [string]$target) {
       } catch {}
       [void]$p.hist.Add($v)
       $p.task = $null
+      try { $p.pinger.Dispose() } catch {}
+      $p.pinger = $null
     } elseif (([DateTime]::UtcNow - $p.at).TotalSeconds -gt 3) {
       [void]$p.hist.Add(-1)
       $p.task = $null
+      $p.pinger = $null  # зависший пинг не трогаем, сборщик мусора уберёт
     } else { return }
     while ($p.hist.Count -gt 60) { $p.hist.RemoveAt(0) }
   }
   if (([DateTime]::UtcNow - $p.at).TotalMilliseconds -ge 900) {
     try {
-      $pinger = New-Object System.Net.NetworkInformation.Ping
-      $p.task = $pinger.SendPingAsync($target, 1000)
+      $p.pinger = New-Object System.Net.NetworkInformation.Ping
+      $p.task = $p.pinger.SendPingAsync($target, 1000)
       $p.at = [DateTime]::UtcNow
     } catch {}
   }
@@ -407,10 +485,11 @@ function Get-LanDevices([bool]$force) {
     if (-not $me) { return [ordered]@{ devices = @(); error = 'no-network' } }
     $base = (($me.ip -split '\.')[0..2]) -join '.'
     $tasks = New-Object System.Collections.ArrayList
+    $pingers = New-Object System.Collections.ArrayList
     for ($i = 1; $i -le 254; $i++) {
-      try { $pg = New-Object System.Net.NetworkInformation.Ping; [void]$tasks.Add($pg.SendPingAsync("$base.$i", 600)) } catch { [void]$tasks.Add($null) }
+      try { $pg = New-Object System.Net.NetworkInformation.Ping; [void]$pingers.Add($pg); [void]$tasks.Add($pg.SendPingAsync("$base.$i", 600)) } catch { [void]$tasks.Add($null) }
     }
-    $script:scan = @{ stage = 'ping'; me = $me; base = $base; tasks = $tasks; at = [DateTime]::UtcNow; started = [DateTime]::UtcNow }
+    $script:scan = @{ stage = 'ping'; me = $me; base = $base; tasks = $tasks; pingers = $pingers; at = [DateTime]::UtcNow; started = [DateTime]::UtcNow }
     return [ordered]@{ pending = $true; stage = 'ping' }
   }
 
@@ -437,6 +516,8 @@ function Get-LanDevices([bool]$force) {
     # имена по обратному DNS (у многих роутеров это имя устройства)
     $names = @{}
     foreach ($n in $neigh) { try { $names[$n.IPAddress] = [System.Net.Dns]::GetHostEntryAsync($n.IPAddress) } catch {} }
+    foreach ($pg in $s.pingers) { try { $pg.Dispose() } catch {} }
+    $s.pingers = $null; $s.tasks = $null
     $s.stage = 'dns'; $s.rtt = $rtt; $s.neigh = $neigh; $s.names = $names; $s.at = [DateTime]::UtcNow
     return [ordered]@{ pending = $true; stage = 'dns' }
   }
@@ -498,6 +579,7 @@ function Get-WifiScan {
 
 # ---------- программы с открытыми соединениями ----------
 $script:drawingLoaded = $false
+$script:wmiTried = @{}
 $script:appPaths = @{}
 $script:iconCache = @{}
 $script:iconErr = @{}
@@ -517,10 +599,18 @@ function Get-NetApps {
       $title = $null
       $path = $null
       $first = $true
+      $known = $script:appPaths[$g.Name.ToLowerInvariant()]
+      if ($known) { $path = $known }
       foreach ($cand in @($procs.Values | Where-Object { $_.ProcessName -eq $g.Name } | Select-Object -First 4)) {
+        if (-not $title) { try { $title = $cand.Description } catch {} }
+        if ($path) { break }
         try { $path = $cand.Path } catch {}
         if (-not $path) { try { $path = $cand.MainModule.FileName } catch {} }
-        if (-not $path -and $first) { try { $path = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $cand.Id) -ErrorAction Stop).ExecutablePath } catch {} }
+        # запрос к WMI — только один раз на программу, чтобы не нагружать систему
+        if (-not $path -and $first -and -not $script:wmiTried.ContainsKey($g.Name)) {
+          $script:wmiTried[$g.Name] = $true
+          try { $path = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $cand.Id) -ErrorAction Stop).ExecutablePath } catch {}
+        }
         $first = $false
         if (-not $title) { try { $title = $cand.Description } catch {} }
         if ($path) { break }
@@ -601,7 +691,7 @@ function Invoke-Request($ctx) {
       }
       return
     }
-    '/api/update' { Start-AppUpdate; Send-Json $ctx ([ordered]@{ started = $true }); return }
+    '/api/update' { Start-AppUpdate $true; Send-Json $ctx ([ordered]@{ started = $true }); return }
     '/api/bye' {
       # окно закрыли; если за 8 секунд никто не пришёл (это была не перезагрузка) — выключаемся
       $script:byeAt = (Get-Date).AddSeconds(8)
@@ -615,7 +705,7 @@ function Invoke-Request($ctx) {
       return
     }
     '/api/stats' { Send-Json $ctx (Get-Stats); return }
-    '/api/apps' { Send-Json $ctx ([ordered]@{ apps = @(Get-NetApps) }); return }
+    '/api/apps' { $apps = Get-NetApps; Send-Json $ctx ([ordered]@{ apps = $apps }); return }
     '/api/diag' { Send-Json $ctx (Get-Diag); return }
     '/api/devices' { Send-Json $ctx (Get-LanDevices ([bool]$ctx.Request.QueryString['force'])); return }
     '/api/wifi-scan' { Send-Json $ctx (Get-WifiScan); return }
@@ -665,9 +755,19 @@ else {
       exit
     }
   } catch {}
-  foreach ($p in ($PreferredPort + 1)..($PreferredPort + 10)) {
-    $listener = Start-Listener $p
-    if ($listener) { $port = $p; break }
+  # 8787 держит зависшая копия InTouch? Закрываем её и пробуем ещё раз
+  if ((Stop-StaleServers) -gt 0) {
+    for ($i = 0; $i -lt 8 -and -not $listener; $i++) {
+      Start-Sleep -Milliseconds 400
+      $listener = Start-Listener $PreferredPort
+    }
+    if ($listener) { $port = $PreferredPort }
+  }
+  if (-not $listener) {
+    foreach ($p in ($PreferredPort + 1)..($PreferredPort + 10)) {
+      $listener = Start-Listener $p
+      if ($listener) { $port = $p; break }
+    }
   }
 }
 if (-not $listener) {
@@ -683,8 +783,9 @@ Write-Host "  Адрес: $url, версия $ServerVersion"
 Write-Host '  Когда окно приложения закрыто, сервер выключается сам.'
 Write-Host ''
 if (-not $NoBrowser) { Open-AppWindow $url }
-# окно уже открывается — теперь можно заняться ярлыками
+# окно уже открывается — теперь можно заняться ярлыками и убрать лишние процессы
 Update-Shortcuts
+[void](Stop-StaleServers)
 
 $lastHit = Get-Date
 # проверка обновлений — через 15 секунд после запуска (чтобы не мешать открытию), потом раз в час
@@ -696,9 +797,10 @@ try {
     while (-not $task.Wait(1000)) {
       if (((Get-Date) - $lastHit).TotalSeconds -gt $IdleLimitSec) { $idle = $true; break }
       if ($script:byeAt -and (Get-Date) -gt $script:byeAt) { $idle = $true; break }
-      if (Test-ServerUpdated) { $script:restart = $true; break }
+      if (Step-AppUpdate) { $script:restart = $true; break }
+      if (Test-Memory) { $script:restart = $true; break }
     }
-    if ($script:restart) { Write-Info 'Скачана новая версия сервера — перезапускаюсь.'; break }
+    if ($script:restart) { Write-Info 'Перезапускаюсь новой копией сервера.'; break }
     if ($idle) { Write-Info 'Окно приложения закрыто — выключаюсь.'; break }
     # раз в час проверяем, не вышла ли новая версия (приложение само предложит обновиться)
     if (((Get-Date) - $lastUpdate).TotalHours -ge 1) { $lastUpdate = Get-Date; Start-AppUpdate }
@@ -714,7 +816,8 @@ try {
         try { $ctx.Response.StatusCode = 500; $ctx.Response.Close() } catch {}
       }
     }
-    if (Test-ServerUpdated) { $script:restart = $true; Write-Info 'Скачана новая версия сервера — перезапускаюсь.'; break }
+    if (Step-AppUpdate) { $script:restart = $true; Write-Info 'Скачана новая версия сервера — перезапускаюсь.'; break }
+    if (Test-Memory) { $script:restart = $true; break }
   }
   if ($script:stopRequested) { Write-Info 'Сервер остановлен из приложения.' }
 } finally {

@@ -112,6 +112,12 @@ export function fmtWh(n) {
 
 export const fmtSpeed = v => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
 
+// ---------- стрелки скачивания и отдачи: SVG, чтобы были одинаково жирными в любом шрифте ----------
+const ARR_PATH = { down: 'M6 1.6v8.2M2.4 6.4 6 10l3.6-3.6', up: 'M6 10.4V2.2M2.4 5.6 6 2l3.6 3.6' };
+export const arrow = dir => `<svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="${ARR_PATH[dir]}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const DOWN = arrow('down');
+export const UP = arrow('up');
+
 // ---------- устройство ----------
 export const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 export const isPcServer = ['localhost', '127.0.0.1'].includes(location.hostname);

@@ -1,7 +1,7 @@
 // «Нагрузка на сеть» компьютера. Работает, когда приложение открыто через
 // локальный сервер Windows (иконка InTouch на рабочем столе):
 // браузер сам не видит трафик компьютера, а сервер видит.
-import { $, $$, esc, on, emit, toast, isMobile, isPcServer, OLD_SERVER_TEXT } from './util.js';
+import { $, $$, esc, on, emit, toast, isMobile, isPcServer, OLD_SERVER_TEXT, DOWN, UP } from './util.js';
 import { lineChart } from './chart.js';
 import { net, setPcProbe } from './net.js';
 
@@ -45,7 +45,7 @@ async function poll() {
     // скачивание и отдача видны в шапке в любом разделе
     const pill = $('#pillLoad');
     pill.hidden = false;
-    pill.querySelector('span').textContent = '↓ ' + fmtMbit(mbit(d.rx)) + '  ↑ ' + fmtMbit(mbit(d.tx)) + ' Мбит/с';
+    pill.querySelector('span').innerHTML = `${DOWN} ${fmtMbit(mbit(d.rx))} &nbsp;${UP} ${fmtMbit(mbit(d.tx))} Мбит/с`;
     render();
   } catch (e) {
     pc.fails++;
@@ -91,7 +91,7 @@ function render() {
   lineChart($('#pcChart'), pc.rx, {
     floor0: true, step: 3, axis: $('#pcAxis'), empty: 'Собираю данные…',
     timeFmt: t => new Date(t).toLocaleTimeString('ru-RU'),
-    tip: i => `<b>↓ ${fmtMbit(pc.rx[i].v)} · ↑ ${fmtMbit(pc.tx[i] ? pc.tx[i].v : 0)}</b><span>Мбит/с · ${new Date(pc.rx[i].t).toLocaleTimeString('ru-RU')}</span>`,
+    tip: i => `<b>${DOWN} ${fmtMbit(pc.rx[i].v)} · ${UP} ${fmtMbit(pc.tx[i] ? pc.tx[i].v : 0)}</b><span>Мбит/с · ${new Date(pc.rx[i].t).toLocaleTimeString('ru-RU')}</span>`,
     extra: [{ pts: pc.tx, color: '#5aa9ff' }],
     fmt: v => (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)),
   });
@@ -206,7 +206,7 @@ export function init() {
   $('#pcAppsBox').addEventListener('toggle', loadApps);
   // окно закрыли — просим сервер выключиться (при перезагрузке страницы он передумает)
   window.addEventListener('pagehide', () => { try { navigator.sendBeacon('api/bye'); } catch (e) { /* ignore */ } });
-  setInterval(loadApps, 5000);
+  setInterval(loadApps, 15000);
   on('tab', t => { if (t === 'net') render(); });
   poll();
 }

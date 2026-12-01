@@ -16,7 +16,7 @@ import * as official from './official.js';
 import * as ip from './ip.js';
 import * as layout from './layout.js';
 
-const VERSION = '1.7.0'; // должна совпадать с version.json
+const VERSION = '1.7.1'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
@@ -83,13 +83,19 @@ function applyDesktop() {
 // Новая версия появляется в version.json: на телефоне — после выкладки на сайт,
 // на компьютере — когда сервер сам скачал свежие файлы.
 let updateDismissed = '';
+// a новее b? Сравниваем «1.7.1» и «1.7.0» по числам.
+function newer(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+}
 // Возвращает 'new' — есть новая версия, 'same' — уже последняя, 'error' — не получилось узнать.
 async function checkUpdate(force = false) {
   try {
     const r = await fetch('version.json?_=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return 'error';
     const info = await r.json();
-    if (!info.v || info.v === VERSION) return 'same';
+    if (!info.v || !newer(info.v, VERSION)) return 'same';
     if (!force && info.v === updateDismissed) return 'new';
     $('#updTitle').textContent = '🎉 Вышло обновление ' + info.v;
     $('#updNotes').textContent = info.notes || '';
@@ -109,7 +115,7 @@ async function pcUpdate(onStep) {
     const r = await fetch(REMOTE_VERSION + '?_=' + Date.now(), { cache: 'no-store' });
     if (r.ok) remote = await r.json();
   } catch (e) { /* сайт недоступен — проверим только свои файлы */ }
-  if (remote && remote.v === VERSION) return 'same';
+  if (remote && !newer(remote.v, VERSION)) return 'same';
   if (await checkUpdate(true) === 'new') return 'new';
   if (!remote) return 'error';
   if (onStep) onStep('Скачиваю ' + remote.v + '…');
