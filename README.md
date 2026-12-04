@@ -17,8 +17,6 @@
 
 ## 📸 Скриншоты
 
-> Поменять или добавить картинки легко: [инструкция](docs/screenshots/README.md). Все файлы лежат в папке `docs/screenshots`.
-
 ### На компьютере
 
 ![Главная на компьютере](docs/screenshots/desktop-home.png)
