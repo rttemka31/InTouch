@@ -15,6 +15,40 @@
 
 Разделы переключаются свайпом влево-вправо. Приложение работает без интернета (кроме самих проверок связи). Все данные хранятся только на телефоне.
 
+## 📸 Скриншоты
+
+> Поменять или добавить картинки легко: [инструкция](docs/screenshots/README.md). Все файлы лежат в папке `docs/screenshots`.
+
+### На компьютере
+
+![Главная на компьютере](docs/screenshots/desktop-home.png)
+
+<details>
+<summary><b>Ещё скриншоты с компьютера</b></summary>
+
+**Сеть** — нагрузка, «Где поломка», кто в сети
+![Сеть](docs/screenshots/desktop-net.png)
+
+**Свет** — отключения за 30 дней и тепловая карта
+![Свет](docs/screenshots/desktop-power.png)
+
+**График** — официальные отключения и чек-лист
+![График](docs/screenshots/desktop-plan.png)
+
+**Игра «Генератор»**
+![Игра](docs/screenshots/desktop-game.png)
+
+**Светлая тема**
+![Светлая тема](docs/screenshots/desktop-home-light.png)
+
+</details>
+
+### На телефоне
+
+| Главная | Сеть | График | Игра |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/phone-home.png" width="200" alt="Главная"> | <img src="docs/screenshots/phone-net.png" width="200" alt="Сеть"> | <img src="docs/screenshots/phone-plan.png" width="200" alt="График"> | <img src="docs/screenshots/phone-game.png" width="200" alt="Игра"> |
+
 ## Как открыть на телефоне
 
 Приложение — это обычный сайт, его нужно один раз выложить через GitHub Pages:
@@ -57,4 +91,4 @@
 
 ## Устройство
 
-Чистый HTML/CSS/JS без сборки: `index.html`, `css/app.css`, модули в `js/`, `sw.js` (офлайн-режим), `manifest.webmanifest` (установка).
+Чистый HTML/CSS/JS без сборки: `index.html`, `css/app.css`, модули в `js/`, `sw.js` (офлайн-режим), `manifest.webmanifest` (установка), `windows/` (сервер и установщик для компьютера), `tools/screenshots.cjs` (скриншоты для README).
