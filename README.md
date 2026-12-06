@@ -19,8 +19,6 @@ Swipe left and right to switch sections. The app works offline (except for the c
 
 ## 📸 Screenshots
 
-> Screenshots are easy to replace or add: see the [guide](docs/screenshots/README.md). All files live in `docs/screenshots`.
-
 ### Desktop
 
 ![Home screen on desktop](docs/screenshots/desktop-home.png)
