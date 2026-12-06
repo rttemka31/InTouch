@@ -1,47 +1,47 @@
-# 📸 Как поменять скриншоты
+# 📸 How to change the screenshots
 
-Все картинки для главной страницы репозитория лежат в этой папке, а `README.md` просто показывает их по имени файла. Поэтому:
+All images shown on the repository's front page live in this folder, and the main `README.md` simply displays them by file name. So:
 
-## Заменить картинку
+## Replace an image
 
-1. Сделай свой скриншот (на телефоне или компьютере).
-2. Переименуй его **точно так же**, как старый, например `phone-home.png`.
-3. На GitHub открой папку **docs/screenshots** → **Add file** → **Upload files** → выбери файл → **Commit changes**.
+1. Take your own screenshot (on a phone or a computer).
+2. Give it **exactly the same name** as the old one, for example `phone-home.png`.
+3. On GitHub open the **docs/screenshots** folder → **Add file** → **Upload files** → pick the file → **Commit changes**.
 
-Файл с тем же именем заменит старый, и в README сразу появится новая картинка. Больше ничего менять не нужно.
+A file with the same name replaces the old one, and the README shows the new image right away. Nothing else needs to change.
 
-> С телефона: если в мобильной версии сайта нет кнопки **Add file**, включи в Chrome «Версия для ПК».
+> On a phone: if the mobile site has no **Add file** button, turn on "Desktop site" in Chrome.
 
-## Добавить новую картинку
+## Add a new image
 
-1. Загрузи файл в эту папку (как выше), например `phone-power.png`.
-2. Открой `README.md` в корне репозитория → значок ✏️ → найди раздел «📸 Скриншоты».
-3. Скопируй соседнюю строку и поменяй имя файла и подпись. Например, для телефона добавь в таблицу:
-   - в строку с подписями: `| Свет |`
-   - в строку с картинками: `| <img src="docs/screenshots/phone-power.png" width="200"> |`
+1. Upload the file to this folder (as above), for example `phone-power.png`.
+2. Open `README.md` in the repository root → the ✏️ icon → find the "📸 Screenshots" section.
+3. Copy a neighbouring line and change the file name and caption. For example, for the phone table add:
+   - to the caption row: `| Power |`
+   - to the image row: `| <img src="docs/screenshots/phone-power.png" width="200"> |`
 4. **Commit changes**.
 
-## Убрать картинку
+## Remove an image
 
-Удали строку с ней из `README.md`, а сам файл здесь: открой его → **⋯** → **Delete file**.
+Delete its line from `README.md`, then delete the file here: open it → **⋯** → **Delete file**.
 
-## Пересоздать все скриншоты автоматически
+## Regenerate all screenshots automatically
 
-Скриншоты в репозитории сделаны скриптом `tools/screenshots.cjs` на **демо-данных**: адрес 203.0.113.42 — это специальный «пример», настоящих IP и личных данных там нет.
+The screenshots in the repository are made by `tools/screenshots.cjs` on **demo data**: the address 203.0.113.42 is a reserved documentation example, and no real IP addresses or personal data are used.
 
-- Какие экраны снимать (раздел, телефон или компьютер, тема), задаётся в `tools/screenshots.json`.
-- Запуск на компьютере с Node.js: `npm i playwright && npx playwright install chromium`, потом `node tools/screenshots.cjs`. Один скриншот: `node tools/screenshots.cjs phone-home`.
-- Или просто попроси Claude: «обнови скриншоты».
+- Which screens to capture (section, phone or desktop, theme) is set in `tools/screenshots.json`.
+- To run it on a computer with Node.js: `npm i playwright && npx playwright install chromium`, then `node tools/screenshots.cjs`. A single screenshot: `node tools/screenshots.cjs phone-home`.
+- Or just ask Claude to "update the screenshots".
 
-| Файл | Что на нём |
+| File | What it shows |
 |---|---|
-| `desktop-home.png` | Компьютер, «Главная» (тёмная тема) |
-| `desktop-home-light.png` | Компьютер, «Главная» (светлая тема) |
-| `desktop-net.png` | Компьютер, «Сеть»: нагрузка, «Где поломка», кто в сети |
-| `desktop-power.png` | Компьютер, «Свет»: 30 дней и тепловая карта |
-| `desktop-plan.png` | Компьютер, «График» с официальным графиком |
-| `desktop-game.png` | Компьютер, игра «Генератор» |
-| `phone-home.png` | Телефон, «Главная» |
-| `phone-net.png` | Телефон, «Сеть» |
-| `phone-plan.png` | Телефон, «График» |
-| `phone-game.png` | Телефон, игра |
+| `desktop-home.png` | Desktop, Home (dark theme) |
+| `desktop-home-light.png` | Desktop, Home (light theme) |
+| `desktop-net.png` | Desktop, Network: load, "Where is the problem", devices on the network |
+| `desktop-power.png` | Desktop, Power: 30 days and heatmap |
+| `desktop-plan.png` | Desktop, Schedule with the official schedule |
+| `desktop-game.png` | Desktop, "Generator" game |
+| `phone-home.png` | Phone, Home |
+| `phone-net.png` | Phone, Network |
+| `phone-plan.png` | Phone, Schedule |
+| `phone-game.png` | Phone, game |

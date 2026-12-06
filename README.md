@@ -1,94 +1,104 @@
 # ⚡ InTouch
 
-Веб-приложение для телефона: следит за интернетом и светом, напоминает об отключениях по графику, а пока света нет, можно поиграть в «Генератор».
+A web app for your phone that keeps an eye on your internet connection and your power supply, reminds you about scheduled blackouts, and lets you play a small "Generator" idle game while the lights are out.
 
-## Что внутри
+> The app interface is in Russian.
 
-| Раздел | Что умеет |
+## Features
+
+| Section | What it does |
 |---|---|
-| 📶 **Сеть** | Есть интернет или нет, пинг, джиттер и потери пакетов, «Где поломка» (роутер / провайдер / DNS / отдельные сервисы), интернет по часам суток, тест скорости и автозамер по Wi-Fi, журнал пропаданий |
-| 💡 **Свет** | Замечает отключение света по зарядке телефона, таймер «сколько нет света», журнал, столбики за 30 дней, тепловая карта «когда пропадает свет», режим монитора |
-| ⚡ **Напряжение** | Ручная запись показаний с реле или мультиметра, график, предупреждение при выходе за норму |
-| 🗓️ **График** | Официальные графики отключений для 18 регионов Украины (регион определяется сам, очередь выбираешь ты), свой график, лента «сегодня/завтра», напоминания, чек-лист |
-| 🎮 **Игра** | Кликер «Генератор»: одна валюта — энергия. Качай топливо, покупай генераторы и включай свет по очереди: квартира, подъезд, улица, район, город. Есть автовключение. Прогресс сохраняется, энергия копится, даже пока игра закрыта |
-| ⚙️ **Ещё** | Тёмная/светлая тема, звук, вибрация, уведомления, резервная копия данных, установка на главный экран |
+| 📶 **Network** | Online/offline status, ping, jitter and packet loss, "Where is the problem" diagnostics (router / ISP / DNS / individual services), internet quality by hour of day, speed test with optional automatic runs on Wi-Fi, outage log |
+| 💡 **Power** | Detects blackouts through the phone's charging state, "how long without power" timer, outage log, 30-day bar chart, "when does the power go out" heatmap, monitor mode |
+| ⚡ **Voltage** | Manual readings from a voltage relay or multimeter, chart, warning when the value leaves the normal range |
+| 🗓️ **Schedule** | Official blackout schedules for 18 regions of Ukraine (region is detected automatically, you pick your group), your own schedule, today/tomorrow timeline, reminders, preparation checklist |
+| 🎮 **Game** | "Generator" idle clicker with one currency, energy. Pump fuel, buy generators and light things up one by one: apartment, building, street, district, city. Auto-light option. Progress is saved, and energy keeps accumulating while the game is closed |
+| ⚙️ **More** | Dark/light theme, sound, vibration, notifications, data backup, install to home screen |
 
-Разделы переключаются свайпом влево-вправо. Приложение работает без интернета (кроме самих проверок связи). Все данные хранятся только на телефоне.
+Swipe left and right to switch sections. The app works offline (except for the connection checks themselves). All data stays on your device.
 
-## 📸 Скриншоты
+## 📸 Screenshots
 
-> Поменять или добавить картинки легко: [инструкция](docs/screenshots/README.md). Все файлы лежат в папке `docs/screenshots`.
+> Screenshots are easy to replace or add: see the [guide](docs/screenshots/README.md). All files live in `docs/screenshots`.
 
-### На компьютере
+### Desktop
 
-![Главная на компьютере](docs/screenshots/desktop-home.png)
+![Home screen on desktop](docs/screenshots/desktop-home.png)
 
 <details>
-<summary><b>Ещё скриншоты с компьютера</b></summary>
+<summary><b>More desktop screenshots</b></summary>
 
-**Сеть** — нагрузка, «Где поломка», кто в сети
-![Сеть](docs/screenshots/desktop-net.png)
+**Network**: live network load, "Where is the problem", devices on the network
+![Network](docs/screenshots/desktop-net.png)
 
-**Свет** — отключения за 30 дней и тепловая карта
-![Свет](docs/screenshots/desktop-power.png)
+**Power**: blackouts over 30 days and a heatmap
+![Power](docs/screenshots/desktop-power.png)
 
-**График** — официальные отключения и чек-лист
-![График](docs/screenshots/desktop-plan.png)
+**Schedule**: official blackouts and a checklist
+![Schedule](docs/screenshots/desktop-plan.png)
 
-**Игра «Генератор»**
-![Игра](docs/screenshots/desktop-game.png)
+**"Generator" game**
+![Game](docs/screenshots/desktop-game.png)
 
-**Светлая тема**
-![Светлая тема](docs/screenshots/desktop-home-light.png)
+**Light theme**
+![Light theme](docs/screenshots/desktop-home-light.png)
 
 </details>
 
-### На телефоне
+### Phone
 
-| Главная | Сеть | График | Игра |
+| Home | Network | Schedule | Game |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/phone-home.png" width="200" alt="Главная"> | <img src="docs/screenshots/phone-net.png" width="200" alt="Сеть"> | <img src="docs/screenshots/phone-plan.png" width="200" alt="График"> | <img src="docs/screenshots/phone-game.png" width="200" alt="Игра"> |
+| <img src="docs/screenshots/phone-home.png" width="200" alt="Home"> | <img src="docs/screenshots/phone-net.png" width="200" alt="Network"> | <img src="docs/screenshots/phone-plan.png" width="200" alt="Schedule"> | <img src="docs/screenshots/phone-game.png" width="200" alt="Game"> |
 
-## Как открыть на телефоне
+## Open it on your phone
 
-Приложение — это обычный сайт, его нужно один раз выложить через GitHub Pages:
+1. Open **https://rttemka31.github.io/Test/** in **Google Chrome**.
+2. Tap the `⋮` menu → **Install app** (or **Add to Home screen**).
 
-1. **Сделай репозиторий публичным** (на бесплатном тарифе GitHub Pages работает только для публичных репозиториев).
-   `Settings` → `General` → в самом низу `Danger Zone` → `Change visibility` → `Public`.
-   Секретов в репозитории нет, только код приложения.
-2. **Включи Pages.** `Settings` → `Pages` → `Build and deployment` → Source: `Deploy from a branch` → Branch: `ccr-488f9c57-o3ple6`, папка `/ (root)` → `Save`.
-3. Через 1–2 минуты сайт откроется по адресу **https://rttemka31.github.io/Test/** (точная ссылка появится на той же странице `Settings → Pages`).
-4. Открой ссылку в **Google Chrome** → меню `⋮` → **«Установить приложение»** (или «Добавить на главный экран»).
+### Hosting your own copy
 
-> Если в мобильной версии GitHub не видно `Settings`, включи в Chrome «Версия для ПК».
+The app is a plain static site, so it can be published with GitHub Pages:
 
-## 💻 Версия для компьютера (Windows)
+1. **Make the repository public** (on the free plan GitHub Pages only works for public repositories).
+   `Settings` → `General` → `Danger Zone` at the very bottom → `Change visibility` → `Public`.
+2. **Enable Pages.** `Settings` → `Pages` → `Build and deployment` → Source: `Deploy from a branch` → Branch: `ccr-488f9c57-o3ple6`, folder `/ (root)` → `Save`.
+3. After 1–2 minutes the site is available at `https://<user>.github.io/<repo>/` (the exact link appears on the same `Settings → Pages` page).
 
-На компьютере приложение умеет больше, чем в браузере телефона: показывает **живую нагрузку на сеть** (сколько Мбит/с компьютер скачивает и отдаёт), насколько занят канал, сигнал Wi-Fi, точный пинг с потерями до роутера и до интернета, **кто подключён к домашней сети**, **соседские Wi-Fi сети** с подсказкой свободного канала, **ИБП** (если подключён по USB) и какие программы сейчас в сети.
+> If `Settings` is not visible in the mobile version of GitHub, turn on "Desktop site" in Chrome.
 
-**Установка:**
+## 💻 Desktop version (Windows)
 
-1. Открой https://rttemka31.github.io/Test/ на компьютере → вкладка «Ещё» → **«Скачать установщик»** (или скачай `windows/install.bat` прямо из репозитория).
-2. Запусти скачанный файл. Если Windows покажет «Система Windows защитила ваш компьютер» — нажми «Подробнее» → «Выполнить в любом случае».
-3. На рабочем столе и в меню «Пуск» появится иконка **InTouch**. Она без лишних окон запускает маленький сервер на `http://localhost:8787` и открывает приложение в отдельном окне.
+On a computer the app can do more than in a phone browser. It shows **live network load** (how many Mbit/s the computer downloads and uploads), how busy the connection is, Wi-Fi signal, accurate ping and packet loss to the router and to the internet, **devices connected to your home network**, **neighbouring Wi-Fi networks** with a hint about the least busy channel, a **UPS** (if connected over USB), and which programs are currently using the network.
 
-На большом экране меню переезжает влево, а карточки встают в 2–3 колонки.
+**Installation:**
 
-**Обновления:** переустанавливать ничего не нужно. Если обновление меняет сам сервер, он перезапускается сам, окно приложения переподключается. Сервер сам скачивает новую версию при запуске и раз в час, а приложение показывает плашку «Вышло обновление» с кнопкой «Обновить». На телефоне такая же плашка появляется после выкладки на сайт. Версия лежит в `version.json` — её надо поднимать вместе с `VERSION` в `js/app.js`.
+1. Open https://rttemka31.github.io/Test/ on your computer → the **Ещё** (More) tab → **Скачать установщик** (Download installer), or download `windows/install.bat` straight from the repository.
+2. Run the downloaded file. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**.
+3. An **InTouch** icon appears on the desktop and in the Start menu. It starts a small server at `http://localhost:8787` without any console window and opens the app in its own window.
 
-**Как это работает:** сервер работает без окна консоли. Закрыл окно приложения — сервер выключился через несколько секунд. При каждом запуске сервер в фоне скачивает свежую версию приложения, а ярлыки обновляются сами.
+On a large screen the menu moves to the left and cards are laid out in 2–3 columns.
 
-**Удаление:** удали иконку с рабочего стола и папку `%LOCALAPPDATA%\SvetISet`.
+**Updates:** nothing needs to be reinstalled. The server downloads the new version 15 seconds after launch and then once an hour; the app shows an "update available" banner with an **Update** button. If an update changes the server itself, the server restarts on its own and the app window reconnects. On phones the same banner appears after the site is updated. The version is stored in `version.json` and must be bumped together with `VERSION` in `js/app.js`.
 
-## Ограничения (честно)
+**How it works:** the server runs without a console window. Close the app window and the server shuts down a few seconds later. On every launch it also closes leftover copies of itself, and it restarts cleanly if it ever uses more than 500 MB of memory.
 
-- Вольты телефон измерить не может — только ручные записи.
-- Свет отслеживается по зарядке: телефон должен стоять в розетке.
-- Android усыпляет свёрнутые сайты. Для точного учёта держи приложение открытым в режиме монитора; иначе время отключения запишется примерно.
-- Уровень сигнала Wi-Fi и мобильной сети браузеру недоступен.
-- Проверка связи обращается к `gstatic.com` и `cloudflare.com`, тест скорости — к `speed.cloudflare.com`, «Где поломка» — к favicon популярных сервисов.
-- Официальные графики берутся из открытых копий на GitHub: [chaichuk/UA-power-outages-monitor](https://github.com/chaichuk/UA-power-outages-monitor) и [uapowerguardkit/outage-data-ua](https://github.com/uapowerguardkit/outage-data-ua); регион по IP определяет `get.geojs.io`.
+**Uninstall:** delete the desktop icon and the `%LOCALAPPDATA%\SvetISet` folder.
 
-## Устройство
+## Limitations
 
-Чистый HTML/CSS/JS без сборки: `index.html`, `css/app.css`, модули в `js/`, `sw.js` (офлайн-режим), `manifest.webmanifest` (установка), `windows/` (сервер и установщик для компьютера), `tools/screenshots.cjs` (скриншоты для README).
+- A phone cannot measure voltage, so voltage is entered manually.
+- Power is detected through charging, so the phone has to be plugged in.
+- Android puts background web pages to sleep. For accurate timing keep the app open in monitor mode; otherwise the time of a blackout is recorded approximately.
+- Wi-Fi and mobile signal strength are not available to the browser (on Windows the desktop version shows Wi-Fi signal).
+- Connection checks contact `gstatic.com` and `cloudflare.com`, the speed test uses `speed.cloudflare.com`, and "Where is the problem" requests the favicons of popular services.
+- Official schedules come from open mirrors on GitHub: [chaichuk/UA-power-outages-monitor](https://github.com/chaichuk/UA-power-outages-monitor) and [uapowerguardkit/outage-data-ua](https://github.com/uapowerguardkit/outage-data-ua); the region is detected by IP via `get.geojs.io`.
+
+## Project structure
+
+Plain HTML/CSS/JS with no build step:
+
+- `index.html`, `css/app.css`, modules in `js/`
+- `sw.js` — offline mode, `manifest.webmanifest` — installation
+- `windows/` — server and installer for the desktop version
+- `tools/screenshots.cjs` — screenshots for this README
