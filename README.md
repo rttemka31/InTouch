@@ -79,7 +79,9 @@ On a large screen the menu moves to the left and cards are laid out in 2–3 col
 
 **Updates:** nothing needs to be reinstalled. The server downloads the new version 15 seconds after launch and then once an hour; the app shows an "update available" banner with an **Update** button. If an update changes the server itself, the server restarts on its own and the app window reconnects. On phones the same banner appears after the site is updated. The version is stored in `version.json` and must be bumped together with `VERSION` in `js/app.js`.
 
-**How it works:** the server runs without a console window. Close the app window and the server shuts down a few seconds later. On every launch it also closes leftover copies of itself, and it restarts cleanly if it ever uses more than 500 MB of memory.
+**How it works:** the server runs without a console window. Close the app window and the server shuts down a few seconds later. On every launch it also closes leftover copies of itself.
+
+**Memory guard:** the server watches its own committed memory (private bytes, which also counts memory Windows has moved to the page file). Above 300 MB it restarts itself cleanly, and it also restarts once every 12 hours. A separate watchdog thread restarts the process at 600 MB even if the server is stuck. The app shows the server's current memory in the **Network load** card on the Network tab, and every restart is written to `%LOCALAPPDATA%\SvetISet\update.log`.
 
 **Uninstall:** delete the desktop icon and the `%LOCALAPPDATA%\SvetISet` folder.
 

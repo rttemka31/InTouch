@@ -16,7 +16,7 @@ import * as official from './official.js';
 import * as ip from './ip.js';
 import * as layout from './layout.js';
 
-const VERSION = '1.7.1'; // должна совпадать с version.json
+const VERSION = '1.8.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 

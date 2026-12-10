@@ -1,5 +1,5 @@
 // Офлайн-режим: храним файлы приложения в кэше телефона.
-const CACHE = 'svet-i-set-v10';
+const CACHE = 'svet-i-set-v11';
 const FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/chart.js', 'js/net.js', 'js/power.js',

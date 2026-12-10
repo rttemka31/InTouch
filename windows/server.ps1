@@ -129,22 +129,113 @@ function Step-AppUpdate {
 }
 
 # ---------- защита памяти ----------
-# Раз в минуту смотрим, сколько памяти занял сервер. Больше 500 МБ — перезапускаемся начисто.
+# Смотрим «выделенную» память процесса (Private Bytes) — она учитывает и то, что Windows
+# уже выгрузила в файл подкачки. Рабочий набор (Working Set) для этого не годится:
+# у фонового процесса Windows его урезает, и утечка становится незаметной.
+$script:startedAt = Get-Date
 $script:memAt = Get-Date
+$script:gcAt = Get-Date
+$MemSoftLimitMB = 300   # выше — сервер сам аккуратно перезапускается
+$MemHardLimitMB = 600   # выше — «сторож» завершает процесс, даже если сервер завис
+
+function Get-PrivateMB {
+  $p = [System.Diagnostics.Process]::GetCurrentProcess()
+  try { return [int][math]::Round($p.PrivateMemorySize64 / 1MB) } finally { $p.Dispose() }
+}
+
 function Test-Memory {
-  if (((Get-Date) - $script:memAt).TotalSeconds -lt 60) { return $false }
-  $script:memAt = Get-Date
-  $ws = [System.Diagnostics.Process]::GetCurrentProcess().WorkingSet64
-  if ($ws -gt 250MB) {
-    [GC]::Collect()
-    [GC]::WaitForPendingFinalizers()
-    $ws = [System.Diagnostics.Process]::GetCurrentProcess().WorkingSet64
+  $now = Get-Date
+  # раз в 5 минут — уборка мусора, чтобы освобождались системные ресурсы старых объектов
+  if (($now - $script:gcAt).TotalMinutes -ge 5) {
+    $script:gcAt = $now
+    try { $global:Error.Clear() } catch {}  # журнал ошибок PowerShell держит ссылки на старые объекты
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect()
   }
-  if ($ws -gt 500MB) {
-    Write-UpdLog ('сервер занял ' + [math]::Round($ws / 1MB) + ' МБ памяти — перезапускаюсь')
+  if (($now - $script:memAt).TotalSeconds -lt 20) { return $false }
+  $script:memAt = $now
+  $mb = Get-PrivateMB
+  if ($mb -gt ($MemSoftLimitMB - 50)) {
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect()
+    $mb = Get-PrivateMB
+  }
+  # первые 2 минуты не перезапускаемся, чтобы не попасть в круг «запуск — перезапуск»
+  if ($mb -gt $MemSoftLimitMB -and ($now - $script:startedAt).TotalMinutes -ge 2) {
+    Write-UpdLog ("сервер занял $mb МБ памяти — перезапускаюсь")
+    return $true
+  }
+  # плановый перезапуск раз в 12 часов — на случай медленной утечки где-то в Windows
+  if (($now - $script:startedAt).TotalHours -ge 12 -and -not $script:upd) {
+    Write-UpdLog ("плановый перезапуск после 12 часов работы, память $mb МБ")
     return $true
   }
   return $false
+}
+
+# «Сторож» — отдельный поток внутри процесса (на C#). Он не зависит от основного цикла:
+# даже если сервер где-то завис, при превышении лимита процесс будет закрыт и запущен заново.
+$WatchdogSource = @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading;
+public static class InTouchWatchdog {
+  static volatile bool started;
+  static long limitMB;
+  static string restartExe, restartArgs, logPath;
+  public static void Start(long limit, string exe, string args, string log) {
+    if (started) return;
+    started = true;
+    limitMB = limit; restartExe = exe; restartArgs = args; logPath = log;
+    Thread t = new Thread(Loop);
+    t.IsBackground = true;
+    t.Name = "InTouchWatchdog";
+    t.Start();
+  }
+  static void Loop() {
+    while (true) {
+      Thread.Sleep(10000);
+      try {
+        long mb;
+        using (Process p = Process.GetCurrentProcess()) { mb = p.PrivateMemorySize64 / (1024 * 1024); }
+        if (mb > limitMB) {
+          try {
+            File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " \u00b7 watchdog: " + mb + " MB, restart\r\n", new UTF8Encoding(false));
+          } catch { }
+          try { if (!String.IsNullOrEmpty(restartExe)) Process.Start(restartExe, restartArgs); } catch { }
+          try { using (Process me = Process.GetCurrentProcess()) { me.Kill(); } } catch { }
+          Environment.Exit(3);
+        }
+      } catch { }
+    }
+  }
+}
+'@
+
+function Start-Watchdog {
+  try {
+    if (-not ('InTouchWatchdog' -as [type])) {
+      # собираем один раз и храним рядом с приложением — следующие запуски быстрые
+      $dll = Join-Path (Split-Path -Parent $AppDir) 'intouch-watchdog-2.dll'
+      try {
+        if (-not (Test-Path -LiteralPath $dll)) { Add-Type -TypeDefinition $WatchdogSource -OutputAssembly $dll -OutputType Library -IgnoreWarnings }
+        if (-not ('InTouchWatchdog' -as [type])) { Add-Type -Path $dll }
+      } catch {
+        # файл испорчен или папка недоступна — собираем в памяти
+        Remove-Item -LiteralPath $dll -Force -ErrorAction SilentlyContinue
+        if (-not ('InTouchWatchdog' -as [type])) { Add-Type -TypeDefinition $WatchdogSource -IgnoreWarnings }
+      }
+    }
+    $vbs = Join-Path $PSScriptRoot 'launch.vbs'
+    if ((Test-Path -LiteralPath $vbs) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\vbscript.dll'))) {
+      [InTouchWatchdog]::Start($MemHardLimitMB, (Join-Path $env:WINDIR 'System32\wscript.exe'), ('"' + $vbs + '" /nobrowser'), $LogFile)
+    } else {
+      [InTouchWatchdog]::Start($MemHardLimitMB, (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'), ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -Hidden -NoBrowser'), $LogFile)
+    }
+  } catch {
+    # без сторожа сервер всё равно следит за памятью сам (Test-Memory)
+    Write-UpdLog ('сторож памяти не запустился: ' + $_.Exception.Message)
+  }
 }
 
 # ---------- лишние процессы ----------
@@ -211,6 +302,7 @@ function Update-Shortcuts {
 
 # ---------- нагрузка на сеть ----------
 $script:prev = @{}
+$script:ipCache = @{}
 
 function Get-NetLoad {
   $now = [DateTime]::UtcNow
@@ -236,19 +328,26 @@ function Get-NetLoad {
 
     $kind = 'other'
     if ($type -like 'Wireless*') { $kind = 'wifi' } elseif ($type -like '*Ethernet*' -or $type -like 'GigabitEthernet') { $kind = 'ethernet' }
-    $gw = $null
-    try {
-      $g = $ni.GetIPProperties().GatewayAddresses | Where-Object {
-        $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and $_.Address.ToString() -ne '0.0.0.0'
-      } | Select-Object -First 1
-      if ($g) { $gw = $g.Address.ToString() }
-    } catch {}
     $virtual = $ni.Description -match 'Virtual|VMware|VirtualBox|Hyper-V|TAP-|Npcap|Bluetooth|Loopback|WAN Miniport|Teredo|vEthernet|Wintun|WireGuard'
-    $ip = $null
-    try {
-      $ua = $ni.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
-      if ($ua) { $ip = $ua.Address.ToString() }
-    } catch {}
+    # шлюз и IP меняются редко — спрашиваем Windows раз в 30 секунд
+    $c = $script:ipCache[$ni.Id]
+    if (-not $c -or ($now - $c.at).TotalSeconds -ge 30) {
+      $gw = $null
+      $ip = $null
+      try {
+        $props = $ni.GetIPProperties()
+        $g = $props.GatewayAddresses | Where-Object {
+          $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and $_.Address.ToString() -ne '0.0.0.0'
+        } | Select-Object -First 1
+        if ($g) { $gw = $g.Address.ToString() }
+        $ua = $props.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
+        if ($ua) { $ip = $ua.Address.ToString() }
+      } catch {}
+      $c = @{ at = $now; gw = $gw; ip = $ip }
+      $script:ipCache[$ni.Id] = $c
+    }
+    $gw = $c.gw
+    $ip = $c.ip
     $list += [pscustomobject]@{
       name = $ni.Name; desc = $ni.Description; kind = $kind
       rx = [math]::Round($rxRate); tx = [math]::Round($txRate)
@@ -258,13 +357,13 @@ function Get-NetLoad {
   return ,$list
 }
 
-# ---------- Wi-Fi (netsh), раз в 3 секунды ----------
+# ---------- Wi-Fi (netsh), раз в 10 секунд ----------
 $script:wifi = $null
 $script:wifiAt = [DateTime]::MinValue
 
 function Get-WifiInfo {
   $ErrorActionPreference = 'Continue'  # ошибки внешних команд не должны ронять сервер
-  if (([DateTime]::UtcNow - $script:wifiAt).TotalSeconds -lt 3) { return $script:wifi }
+  if (([DateTime]::UtcNow - $script:wifiAt).TotalSeconds -lt 10) { return $script:wifi }
   $script:wifiAt = [DateTime]::UtcNow
   $info = $null
   try {
@@ -317,7 +416,7 @@ function Step-Probe([string]$key, [string]$target) {
     } else { return }
     while ($p.hist.Count -gt 60) { $p.hist.RemoveAt(0) }
   }
-  if (([DateTime]::UtcNow - $p.at).TotalMilliseconds -ge 900) {
+  if (([DateTime]::UtcNow - $p.at).TotalMilliseconds -ge 1900) {
     try {
       $p.pinger = New-Object System.Net.NetworkInformation.Ping
       $p.task = $p.pinger.SendPingAsync($target, 1000)
@@ -409,6 +508,7 @@ function Get-Stats {
   return [ordered]@{
     app = 'svet-i-set'
     sv = $ServerVersion
+    mem = (Get-PrivateMB)
     localIp = $localIp
     t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     rx = [math]::Round($rx)
@@ -584,10 +684,12 @@ $script:appPaths = @{}
 $script:iconCache = @{}
 $script:iconErr = @{}
 
+$script:appsCache = $null
 function Get-NetApps {
+  if ($script:appsCache -and ((Get-Date) - $script:appsCache.at).TotalSeconds -lt 10) { return ,$script:appsCache.data }
   $res = @()
+  $procs = @{}
   try {
-    $procs = @{}
     foreach ($p in Get-Process) { $procs[$p.Id] = $p }
     $conns = Get-NetTCPConnection -State Established -ErrorAction Stop |
       Where-Object { $_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0)' }
@@ -619,6 +721,9 @@ function Get-NetApps {
       $res += [pscustomobject]@{ name = $g.Name; title = $title; count = $g.Count; icon = [bool]$path }
     }
   } catch {}
+  # объекты процессов держат системные дескрипторы — сразу освобождаем
+  foreach ($p in $procs.Values) { try { $p.Dispose() } catch {} }
+  $script:appsCache = @{ at = Get-Date; data = $res }
   return ,$res
 }
 
@@ -786,6 +891,7 @@ if (-not $NoBrowser) { Open-AppWindow $url }
 # окно уже открывается — теперь можно заняться ярлыками и убрать лишние процессы
 Update-Shortcuts
 [void](Stop-StaleServers)
+Start-Watchdog
 
 $lastHit = Get-Date
 # проверка обновлений — через 15 секунд после запуска (чтобы не мешать открытию), потом раз в час

@@ -118,7 +118,9 @@ function render() {
   hint.hidden = !noWifiInfo;
   if (noWifiInfo) hint.textContent = 'Windows скрывает сигнал Wi-Fi. Включи «Параметры → Конфиденциальность → Расположение», и он появится.';
 
-  $('#pcServer').textContent = pc.oldServer ? '⚠️ ' + OLD_SERVER_TEXT : 'Сервер: ' + location.host + (d.sv ? ' · версия ' + d.sv : '');
+  // сколько памяти занимает сервер: при превышении лимита он перезапускается сам
+  const mem = typeof d.mem === 'number' ? ' · память ' + d.mem + ' МБ' : '';
+  $('#pcServer').textContent = pc.oldServer ? '⚠️ ' + OLD_SERVER_TEXT : 'Сервер: ' + location.host + (d.sv ? ' · версия ' + d.sv : '') + mem;
 }
 
 function renderDown(text) {
@@ -206,7 +208,7 @@ export function init() {
   $('#pcAppsBox').addEventListener('toggle', loadApps);
   // окно закрыли — просим сервер выключиться (при перезагрузке страницы он передумает)
   window.addEventListener('pagehide', () => { try { navigator.sendBeacon('api/bye'); } catch (e) { /* ignore */ } });
-  setInterval(loadApps, 15000);
+  setInterval(loadApps, 30000);
   on('tab', t => { if (t === 'net') render(); });
   poll();
 }
