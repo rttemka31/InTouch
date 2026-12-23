@@ -1,4 +1,4 @@
-# ⚡ InTouch
+<h1><img src="./icons/icon-512.png" width="35" height="35" alt="GameStore"> InTouch</h1>
 
 A web app for your phone that keeps an eye on your internet connection and your power supply, reminds you about scheduled blackouts, and lets you play a small "Generator" idle game while the lights are out.
 
