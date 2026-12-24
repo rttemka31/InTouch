@@ -1,6 +1,6 @@
 // Раздел «Главная»: все главные цифры в одном месте крупными плитками.
 // Нажатие на плитку открывает подробный раздел.
-import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast, DOWN } from './util.js';
+import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast, DOWN, paintGen, setText, setHTML, setCls, setBar } from './util.js';
 import { ipInfo, maskIp } from './ip.js';
 import { net, downtime, connInfo, qualityWord, runSpeedTest, isSpeedBusy, stability, stabilityWord } from './net.js';
 import { power, summary as powerSummary, upsSummary } from './power.js';
@@ -8,23 +8,24 @@ import { diag } from './diag.js';
 import { lan } from './lan.js';
 import { summary as planSummary } from './schedule.js';
 import { pc, fmtMbit, capacity } from './pc.js';
+import { tr, DEC } from './i18n.js';
 
 // Плитки: id, раздел для перехода, подпись, только для компьютера с сервером
 const TILES = [
-  { id: 'net', go: 'net', label: '🌐 Интернет', wideOnPhone: true },
-  { id: 'power', go: 'power', label: '💡 Свет' },
-  { id: 'ping', go: 'net', label: '📶 Пинг', spark: true },
-  { id: 'down', go: 'net', label: '⬇️ Скачивание', pc: true, spark: true },
-  { id: 'up', go: 'net', label: '⬆️ Отдача', pc: true, spark: true },
-  { id: 'load', go: 'net', label: '📊 Загрузка сети', pc: true, bar: true },
-  { id: 'speed', go: 'net', label: '🚀 Скорость', button: 'Измерить скорость' },
-  { id: 'plan', go: 'plan', label: '🗓️ График' },
-  { id: 'day', go: 'net', label: '📅 За сутки' },
-  { id: 'diag', go: 'net', label: '🩺 Где поломка' },
-  { id: 'ip', go: '', label: '🌍 IP-адрес' },
-  { id: 'ups', go: 'power', label: '🔋 ИБП', hide: true },
-  { id: 'lan', go: 'net', label: '👥 Кто в сети', pc: true },
-  { id: 'link', go: 'net', label: '📡 Подключение' },
+  { id: 'net', go: 'net', label: tr('🌐 Интернет'), wideOnPhone: true },
+  { id: 'power', go: 'power', label: tr('💡 Свет') },
+  { id: 'ping', go: 'net', label: tr('📶 Пинг'), spark: true },
+  { id: 'down', go: 'net', label: tr('⬇️ Скачивание'), pc: true, spark: true },
+  { id: 'up', go: 'net', label: tr('⬆️ Отдача'), pc: true, spark: true },
+  { id: 'load', go: 'net', label: tr('📊 Загрузка сети'), pc: true, bar: true },
+  { id: 'speed', go: 'net', label: tr('🚀 Скорость'), button: tr('Измерить скорость') },
+  { id: 'plan', go: 'plan', label: tr('🗓️ График') },
+  { id: 'day', go: 'net', label: tr('📅 За сутки') },
+  { id: 'diag', go: 'net', label: tr('🩺 Где поломка') },
+  { id: 'ip', go: '', label: tr('🌍 IP-адрес') },
+  { id: 'ups', go: 'power', label: tr('🔋 ИБП'), hide: true },
+  { id: 'lan', go: 'net', label: tr('👥 Кто в сети'), pc: true },
+  { id: 'link', go: 'net', label: tr('📡 Подключение') },
 ];
 
 function build() {
@@ -43,13 +44,13 @@ function build() {
 function set(id, value, sub, cls = '') {
   const el = $('#t-' + id);
   if (!el) return;
-  el.classList.remove('good', 'bad', 'warn');
-  if (cls) el.classList.add(cls);
-  const v = $('#t-' + id + '-v');
-  if (v.innerHTML !== value) v.innerHTML = value;
-  const s = $('#t-' + id + '-s');
-  const subText = sub || ' ';
-  if (s.textContent !== subText) s.textContent = subText;
+  if (el._cls !== cls) {
+    el.classList.remove('good', 'bad', 'warn');
+    if (cls) el.classList.add(cls);
+    el._cls = cls;
+  }
+  setHTML($('#t-' + id + '-v'), value);
+  setText($('#t-' + id + '-s'), sub || ' ');
 }
 
 const unit = u => `<small>${u}</small>`;
@@ -58,10 +59,15 @@ function spark(canvas, series) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
+  // данные не изменились — старая картинка подходит
+  const sig = series.map(s => { const p = s.pts[s.pts.length - 1]; return s.pts.length + ':' + (p ? p.t + ':' + p.v : ''); }).join(',') + '|' + w + 'x' + h + '|' + paintGen;
+  if (canvas._sig === sig) return;
+  canvas._sig = sig;
+  const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   const c = canvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
   let max = 0;
   series.forEach(s => s.pts.forEach(p => { if (p.v != null && p.v > max) max = p.v; }));
   if (!max) max = 1;
@@ -89,7 +95,7 @@ export function render() {
 
   // интернет
   const st = net.online;
-  set('net', st == null ? 'Проверяю…' : st ? 'Есть' : 'Нет', st == null ? '' : 'уже ' + fmtDur(now - net.since), st == null ? '' : st ? 'good' : 'bad');
+  set('net', st == null ? tr('Проверяю…') : st ? tr('Есть§net') : tr('Нет§net'), st == null ? '' : tr('уже {0}', fmtDur(now - net.since)), st == null ? '' : st ? 'good' : 'bad');
 
   // пинг
   const ok = net.samples.filter(s => s.v != null).slice(-10);
@@ -97,9 +103,9 @@ export function render() {
   // пинг вместе со стабильностью: джиттер и потери пакетов
   const stb = stability();
   const sw = stabilityWord(stb);
-  const stabTxt = stb.loss != null ? `потери ${String(stb.loss).replace('.', ',')}%` + (stb.jitter != null ? ` · джиттер ${String(stb.jitter).replace('.', ',')}` : '') : '';
-  set('ping', net.ping != null ? net.ping + unit('мс') : '—',
-    net.ping != null ? (stabTxt || qualityWord(net.ping) + (avg != null ? ' · средний ' + avg : '')) : 'нет ответа',
+  const stabTxt = stb.loss != null ? tr('потери {0}%', String(stb.loss).replace('.', DEC)) + (stb.jitter != null ? tr(' · джиттер {0}', String(stb.jitter).replace('.', DEC)) : '') : '';
+  set('ping', net.ping != null ? net.ping + unit(tr('мс')) : '—',
+    net.ping != null ? (stabTxt || qualityWord(net.ping) + (avg != null ? tr(' · средний ') + avg : '')) : tr('нет ответа'),
     net.ping == null ? (st === false ? 'bad' : '') : net.ping > 250 || sw.cls === 'bad' ? 'warn' : sw.cls === 'warn' ? 'warn' : '');
   spark($('#t-ping-c'), [{ pts: net.samples.slice(-60), color: accent }]);
 
@@ -107,38 +113,38 @@ export function render() {
   const d = pc.on ? pc.last : null;
   $$('#homeGrid .tile').forEach(el => {
     const t = TILES.find(x => 't-' + x.id === el.id);
-    if (t && t.pc) el.hidden = !d;
+    if (t && t.pc && el.hidden !== !d) el.hidden = !d;
   });
   if (d) {
     const rx = pc.rx.length ? pc.rx[pc.rx.length - 1].v : 0;
     const tx = pc.tx.length ? pc.tx[pc.tx.length - 1].v : 0;
     const peak = arr => Math.max(0, ...arr.map(p => p.v));
-    set('down', fmtMbit(rx) + unit('Мбит/с'), 'пик за 5 мин ' + fmtMbit(peak(pc.rx)));
-    set('up', fmtMbit(tx) + unit('Мбит/с'), 'пик за 5 мин ' + fmtMbit(peak(pc.tx)));
+    set('down', fmtMbit(rx) + unit(tr('Мбит/с')), tr('пик за 5 мин ') + fmtMbit(peak(pc.rx)));
+    set('up', fmtMbit(tx) + unit(tr('Мбит/с')), tr('пик за 5 мин ') + fmtMbit(peak(pc.tx)));
     spark($('#t-down-c'), [{ pts: pc.rx.slice(-90), color: accent }]);
     spark($('#t-up-c'), [{ pts: pc.tx.slice(-90), color: blue }]);
     const cap = capacity();
     if (cap) {
       const pct = Math.min(100, Math.max(rx / cap.d, tx / cap.u) * 100);
-      const word = pct > 80 ? 'почти полностью' : pct > 50 ? 'заметно' : pct > 15 ? 'немного' : 'почти свободна';
-      set('load', Math.round(pct) + unit('%'), pct > 15 ? 'занята ' + word : 'сеть ' + word, pct > 80 ? 'bad' : pct > 50 ? 'warn' : '');
+      const word = pct > 80 ? tr('почти полностью') : pct > 50 ? tr('заметно') : pct > 15 ? tr('немного') : tr('почти свободна');
+      set('load', Math.round(pct) + unit('%'), pct > 15 ? tr('занята ') + word : tr('сеть ') + word, pct > 80 ? 'bad' : pct > 50 ? 'warn' : '');
       const bar = $('#t-load-bar');
-      bar.style.width = Math.max(2, pct) + '%';
-      bar.className = pct > 80 ? 'high' : pct > 50 ? 'mid' : '';
-    } else set('load', '—', 'измерь скорость интернета');
+      setBar(bar, Math.max(2, pct) / 100);
+      setCls(bar, pct > 80 ? 'high' : pct > 50 ? 'mid' : '');
+    } else set('load', '—', tr('измерь скорость интернета'));
   }
 
   // подключение: на компьютере — Wi-Fi или кабель, на телефоне — тип сети
   const a = d && d.adapter;
   const gp = d ? d.gwPing : null;
-  const gwTxt = gp == null ? '' : gp < 0 ? ' · роутер не отвечает' : ' · роутер ' + gp + ' мс';
+  const gwTxt = gp == null ? '' : gp < 0 ? tr(' · роутер не отвечает') : tr(' · роутер ') + gp + tr(' мс');
   const gwBad = gp != null && gp < 0 ? 'bad' : '';
   if (a && a.kind === 'wifi' && d.wifi && d.wifi.signal != null) {
     set('link', d.wifi.signal + unit('%'), 'Wi-Fi' + (d.wifi.ssid ? ' ' + d.wifi.ssid : '') + gwTxt, gwBad || (d.wifi.signal < 40 ? 'warn' : ''));
   } else if (a && a.kind === 'ethernet') {
-    set('link', 'Кабель', (a.speed ? fmtMbit(a.speed / 1e6) + ' Мбит/с' : 'подключено') + gwTxt, gwBad);
+    set('link', tr('Кабель'), (a.speed ? fmtMbit(a.speed / 1e6) + tr(' Мбит/с') : tr('подключено')) + gwTxt, gwBad);
   } else if (a && a.kind === 'wifi') {
-    set('link', 'Wi-Fi', 'сигнал скрыт Windows' + gwTxt, gwBad);
+    set('link', 'Wi-Fi', tr('сигнал скрыт Windows') + gwTxt, gwBad);
   } else {
     const ci = connInfo();
     set('link', ci.type, ci.label);
@@ -149,10 +155,10 @@ export function render() {
   const btn = $('#t-speed-b');
   const busy = isSpeedBusy();
   btn.disabled = busy;
-  btn.textContent = busy ? 'Меряю…' : 'Измерить скорость';
-  if (busy) set('speed', 'Меряю…', 'подожди несколько секунд');
-  else if (sp) set('speed', DOWN + ' ' + fmtSpeed(sp.d) + unit('Мбит/с'), 'отдача ' + (sp.u != null ? fmtSpeed(sp.u) : '—') + ' · замер ' + fmtDurShort(now - sp.t) + ' назад');
-  else set('speed', '—', 'ещё не измеряли');
+  setText(btn, busy ? tr('Меряю…') : tr('Измерить скорость'));
+  if (busy) set('speed', tr('Меряю…'), tr('подожди несколько секунд'));
+  else if (sp) set('speed', DOWN + ' ' + fmtSpeed(sp.d) + unit(tr('Мбит/с')), tr('отдача ') + (sp.u != null ? fmtSpeed(sp.u) : '—') + tr(' · замер ') + fmtDurShort(now - sp.t) + tr(' назад'));
+  else set('speed', '—', tr('ещё не измеряли'));
 
   // свет и график
   const ps = powerSummary();
@@ -162,35 +168,35 @@ export function render() {
 
   // где поломка
   const r = diag.result;
-  if (diag.running && !r) set('diag', 'Проверяю…', 'роутер, интернет, сервисы');
+  if (diag.running && !r) set('diag', tr('Проверяю…'), tr('роутер, интернет, сервисы'));
   else if (r) set('diag', r.verdict.short, r.verdict.title.replace(/^\S+\s/, ''), r.verdict.cls === 'good' ? '' : r.verdict.cls);
-  else set('diag', '—', 'нажми, чтобы проверить');
+  else set('diag', '—', tr('нажми, чтобы проверить'));
 
   // ИБП — только если подключён
   const us = upsSummary();
-  $('#t-ups').hidden = !us;
+  if ($('#t-ups').hidden !== !us) $('#t-ups').hidden = !us;
   if (us) set('ups', us.value, us.sub, us.cls);
 
   // кто в сети (компьютер)
   if (d && lan.devices) {
     const on = lan.devices.filter(x => x.online).length;
-    set('lan', lan.devices.length + unit('устр.'), 'сейчас в сети ' + on);
-  } else if (d) set('lan', lan.scanning ? 'Ищу…' : '—', 'открой «Сеть», чтобы найти');
+    set('lan', lan.devices.length + unit(tr('устр.')), tr('сейчас в сети ') + on);
+  } else if (d) set('lan', lan.scanning ? tr('Ищу…') : '—', tr('открой «Сеть», чтобы найти'));
 
   // IP-адрес: внешний (и локальный на компьютере), можно скрыть в настройках
   const shownIp = settings.hideIp && Date.now() > revealUntil ? maskIp(ipInfo.ip) : ipInfo.ip;
-  const ipSub = [ipInfo.org, d && d.localIp ? 'в сети ' + (settings.hideIp && Date.now() > revealUntil ? maskIp(d.localIp) : d.localIp) : '']
+  const ipSub = [ipInfo.org, d && d.localIp ? tr('в сети ') + (settings.hideIp && Date.now() > revealUntil ? maskIp(d.localIp) : d.localIp) : '']
     .filter(Boolean).join(' · ');
   if (ipInfo.ip) {
-    const changed = ipInfo.changedAt && now - ipInfo.changedAt < 864e5 ? ' · сменился ' + fmtDurShort(now - ipInfo.changedAt) + ' назад' : '';
-    set('ip', `<span class="ip-v">${shownIp}</span>`, (ipSub || (settings.hideIp ? 'нажми, чтобы показать' : 'нажми, чтобы скопировать')) + changed);
-  } else set('ip', ipInfo.error ? 'нет' : '…', ipInfo.error ? 'не получилось узнать' : 'узнаю адрес');
+    const changed = ipInfo.changedAt && now - ipInfo.changedAt < 864e5 ? tr(' · сменился ') + fmtDurShort(now - ipInfo.changedAt) + tr(' назад') : '';
+    set('ip', `<span class="ip-v">${shownIp}</span>`, (ipSub || (settings.hideIp ? tr('нажми, чтобы показать') : tr('нажми, чтобы скопировать'))) + changed);
+  } else set('ip', ipInfo.error ? tr('нет') : '…', ipInfo.error ? tr('не получилось узнать') : tr('узнаю адрес'));
 
   // пропадания за сутки
   const dn = downtime(net.log, now - 864e5, now);
   const dp = downtime(power.log, now - 864e5, now);
-  set('day', `${dn.count}${unit('сеть')} · ${dp.count}${unit('свет')}`,
-    (dn.total ? 'без сети ' + fmtDurShort(dn.total) : 'сеть без перебоев') + (dp.total ? ' · без света ' + fmtDurShort(dp.total) : ''),
+  set('day', `${dn.count}${unit(tr('сеть'))} · ${dp.count}${unit(tr('свет'))}`,
+    (dn.total ? tr('без сети ') + fmtDurShort(dn.total) : tr('сеть без перебоев')) + (dp.total ? tr(' · без света ') + fmtDurShort(dp.total) : ''),
     dn.count + dp.count ? 'warn' : '');
 }
 
@@ -199,9 +205,9 @@ function ipClick() {
   if (!ipInfo.ip) return;
   if (settings.hideIp && Date.now() > revealUntil) {
     revealUntil = Date.now() + 10e3;
-    toast('IP показан на 10 секунд');
+    toast(tr('IP показан на 10 секунд'));
   } else {
-    try { navigator.clipboard.writeText(ipInfo.ip); toast('IP скопирован: ' + ipInfo.ip); } catch (e) { /* без буфера обмена */ }
+    try { navigator.clipboard.writeText(ipInfo.ip); toast(tr('IP скопирован: ') + ipInfo.ip); } catch (e) { /* без буфера обмена */ }
   }
   render();
 }

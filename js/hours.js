@@ -2,6 +2,7 @@
 import { $, on, WEEKDAYS } from './util.js';
 import { net } from './net.js';
 import { power } from './power.js';
+import { tr, DEC } from './i18n.js';
 
 const DAY = 864e5;
 const span = h => `${h}:00–${(h + 1) % 24}:00`;
@@ -29,19 +30,19 @@ function renderNet() {
   $('#hourNetBars').innerHTML = data.map(d => {
     const cls = d.avg == null || d.n < 3 ? 'none' : d.avg < 60 ? 'good' : d.avg < 150 ? 'warn' : 'bad';
     const hgt = d.avg == null || d.n < 3 ? 4 : Math.max(6, (d.avg / max) * 100);
-    const tip = d.avg == null ? `${span(d.h)}: нет данных` : `${span(d.h)}: пинг ${Math.round(d.avg)} мс${d.drops ? `, пропадал ${d.drops} раз` : ''}`;
+    const tip = d.avg == null ? tr('{0}: нет данных', span(d.h)) : tr('{0}: пинг {1} мс{2}', span(d.h), Math.round(d.avg), d.drops ? tr(', пропадал {0} раз', d.drops) : '');
     return `<div class="hb${d.h === now ? ' now' : ''}" title="${tip}"><i class="${cls}" style="height:${hgt}%"></i>${d.drops ? '<em></em>' : ''}<small>${d.h % 3 === 0 ? d.h : ''}</small></div>`;
   }).join('');
 
-  let text = 'Собираю данные: статистика появится, когда приложение поработает в разное время суток.';
+  let text = tr('Собираю данные: статистика появится, когда приложение поработает в разное время суток.');
   if (withData.length >= 4) {
     const best = withData.reduce((a, b) => (b.avg < a.avg ? b : a));
     const worst = withData.reduce((a, b) => (b.avg > a.avg ? b : a));
-    text = `Лучше всего интернет в ${span(best.h)} (пинг ${Math.round(best.avg)} мс), хуже всего — в ${span(worst.h)} (${Math.round(worst.avg)} мс`;
-    text += worst.avg > best.avg * 1.3 ? `, на ${Math.round((worst.avg / best.avg - 1) * 100)}% медленнее).` : ').';
+    text = tr('Лучше всего интернет в {0} (пинг {1} мс), хуже всего — в {2} ({3} мс', span(best.h), Math.round(best.avg), span(worst.h), Math.round(worst.avg));
+    text += worst.avg > best.avg * 1.3 ? tr(', на {0}% медленнее).', Math.round((worst.avg / best.avg - 1) * 100)) : ').';
   }
   const dr = data.reduce((a, b) => (b.drops > a.drops ? b : a));
-  if (dr.drops >= 2) text += ` Чаще всего интернет пропадает в ${span(dr.h)} (${dr.drops} раз за 4 недели).`;
+  if (dr.drops >= 2) text += tr(' Чаще всего интернет пропадает в {0} ({1} раз за 4 недели).', span(dr.h), dr.drops);
   $('#hourNetText').textContent = text;
 }
 
@@ -67,7 +68,7 @@ function renderPower() {
   grid.forEach((row, i) => {
     html += `<div class="hm-row"><span>${WEEKDAYS[order[i]]}</span>` + row.map((m, h) => {
       const a = m ? 0.18 + 0.82 * (m / max) : 0;
-      return `<i style="${a ? `background:color-mix(in srgb, var(--bad) ${Math.round(a * 100)}%, var(--card-2))` : ''}" title="${WEEKDAYS[order[i]]}, ${span(h)}: ${m ? Math.round(m) + ' мин без света' : 'свет был'}"></i>`;
+      return `<i style="${a ? `background:color-mix(in srgb, var(--bad) ${Math.round(a * 100)}%, var(--card-2))` : ''}" title="${WEEKDAYS[order[i]]}, ${span(h)}: ${m ? Math.round(m) + tr(' мин без света') : tr('свет был')}"></i>`;
     }).join('') + '</div>';
   });
   $('#hourPowerMap').innerHTML = html;
@@ -76,14 +77,14 @@ function renderPower() {
   const byDay = new Array(7).fill(0);
   grid.forEach((row, i) => row.forEach((m, h) => { byHour[h] += m; byDay[i] += m; }));
   const total = byHour.reduce((a, b) => a + b, 0);
-  let text = 'Пока нет записанных отключений за последние 4 недели.';
+  let text = tr('Пока нет записанных отключений за последние 4 недели.');
   if (total > 0) {
     // самое «тяжёлое» окно из двух часов подряд
     let bestH = 0, bestV = -1;
     for (let h = 0; h < 24; h++) { const v = byHour[h] + byHour[(h + 1) % 24]; if (v > bestV) { bestV = v; bestH = h; } }
     const dayI = byDay.indexOf(Math.max(...byDay));
-    const ON_DAY = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'];
-    text = `Чаще всего света нет в ${bestH}:00–${(bestH + 2) % 24}:00. Больше всего отключений ${ON_DAY[order[dayI]]}. Всего за 4 недели без света ${Math.round(total / 60)} ч.`;
+    const ON_DAY = [tr('в воскресенье'), tr('в понедельник'), tr('во вторник'), tr('в среду'), tr('в четверг'), tr('в пятницу'), tr('в субботу')];
+    text = tr('Чаще всего света нет в {0}:00–{1}:00. Больше всего отключений {2}. Всего за 4 недели без света {3} ч.', bestH, (bestH + 2) % 24, ON_DAY[order[dayI]], Math.round(total / 60));
   }
   $('#hourPowerText').textContent = text;
 }

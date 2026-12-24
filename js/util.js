@@ -1,4 +1,5 @@
 // Общие помощники: хранилище, форматирование, уведомления, звук.
+import { tr, DEC } from './i18n.js';
 
 const PREFIX = 'sv.';
 
@@ -49,36 +50,36 @@ export function fmtClock(ms) {
 
 export function fmtDur(ms) {
   const t = Math.max(0, Math.round(ms / 1000));
-  if (t < 60) return t + ' с';
+  if (t < 60) return t + tr(' с§sec');
   const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60);
-  if (d) return d + ' д ' + h + ' ч';
-  if (h) return h + ' ч' + (m ? ' ' + m + ' мин' : '');
-  return m + ' мин';
+  if (d) return d + tr(' д ') + h + tr(' ч');
+  if (h) return h + tr(' ч') + (m ? ' ' + m + tr(' мин') : '');
+  return m + tr(' мин');
 }
 
 // Коротко для плиток статистики: «11ч 59м».
 export function fmtDurShort(ms) {
   const t = Math.max(0, Math.round(ms / 1000));
-  if (t < 60) return t + ' с';
+  if (t < 60) return t + tr(' с§sec');
   const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60);
-  if (d) return d + 'д ' + h + 'ч';
-  if (h) return h + 'ч ' + m + 'м';
-  return m + ' мин';
+  if (d) return d + tr('д ') + h + tr('ч');
+  if (h) return h + tr('ч ') + m + tr('м');
+  return m + tr(' мин');
 }
 
 export const fmtTime = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-export const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const MONTHS = [tr('янв'), tr('фев'), tr('мар'), tr('апр'), tr('мая'), tr('июн'), tr('июл'), tr('авг'), tr('сен'), tr('окт'), tr('ноя'), tr('дек')];
+export const WEEKDAYS = [tr('Вс'), tr('Пн'), tr('Вт'), tr('Ср'), tr('Чт'), tr('Пт'), tr('Сб')];
 
 export function dayStart(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
 
 export function fmtDay(ts) {
   const today = dayStart(Date.now());
   const d0 = dayStart(ts);
-  if (d0 === today) return 'сегодня';
-  if (d0 === today - 864e5) return 'вчера';
-  if (d0 === today + 864e5) return 'завтра';
+  if (d0 === today) return tr('сегодня');
+  if (d0 === today - 864e5) return tr('вчера');
+  if (d0 === today + 864e5) return tr('завтра');
   const d = new Date(ts);
   return d.getDate() + ' ' + MONTHS[d.getMonth()];
 }
@@ -86,31 +87,31 @@ export function fmtDay(ts) {
 export const fmtDayTime = ts => fmtDay(ts) + ', ' + fmtTime(ts);
 
 // ---------- числа ----------
-const SUFFIX = ['', ' тыс', ' млн', ' млрд', ' трлн', ' квдр', ' квнт'];
+const SUFFIX = ['', tr(' тыс'), tr(' млн'), tr(' млрд'), tr(' трлн'), tr(' квдр'), tr(' квнт')];
 
 export function fmtNum(n, digits = 1) {
   if (!isFinite(n)) return '∞';
   const a = Math.abs(n);
   if (a < 1000) {
-    if (a < 10 && a % 1) return n.toFixed(digits).replace('.', ',');
+    if (a < 10 && a % 1) return n.toFixed(digits).replace('.', DEC);
     return String(Math.floor(n));
   }
   let i = 0;
   let v = n;
   while (Math.abs(v) >= 1000 && i < SUFFIX.length - 1) { v /= 1000; i++; }
-  return (Math.abs(v) < 100 ? v.toFixed(digits) : Math.floor(v).toString()).replace('.', ',').replace(/,0$/, '') + SUFFIX[i];
+  return (Math.abs(v) < 100 ? v.toFixed(digits) : Math.floor(v).toString()).replace(/\.0$/, '').replace('.', DEC) + SUFFIX[i];
 }
 
-const EUNITS = ['Вт·ч', 'кВт·ч', 'МВт·ч', 'ГВт·ч', 'ТВт·ч', 'ПВт·ч'];
+const EUNITS = [tr('Вт·ч'), tr('кВт·ч'), tr('МВт·ч'), tr('ГВт·ч'), tr('ТВт·ч'), tr('ПВт·ч')];
 export function fmtWh(n) {
   let i = 0;
   let v = n;
   while (Math.abs(v) >= 1000 && i < EUNITS.length - 1) { v /= 1000; i++; }
   const str = Math.abs(v) < 10 && i > 0 ? v.toFixed(2) : Math.abs(v) < 100 && (i > 0 || v % 1) ? v.toFixed(1) : Math.floor(v).toString();
-  return str.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',') + ' ' + EUNITS[i];
+  return str.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', DEC) + ' ' + EUNITS[i];
 }
 
-export const fmtSpeed = v => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
+export const fmtSpeed = v => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace('.', DEC));
 
 // ---------- стрелки скачивания и отдачи: SVG, чтобы были одинаково жирными в любом шрифте ----------
 const ARR_PATH = { down: 'M6 1.6v8.2M2.4 6.4 6 10l3.6-3.6', up: 'M6 10.4V2.2M2.4 5.6 6 2l3.6 3.6' };
@@ -126,16 +127,16 @@ export const isPcServer = ['localhost', '127.0.0.1'].includes(location.hostname)
 // 'old' — сервер старой версии и не знает этот адрес.
 export async function apiGet(path) {
   let r;
-  try { r = await fetch(path, { cache: 'no-store' }); } catch (e) { throw new Error('сервер не отвечает'); }
+  try { r = await fetch(path, { cache: 'no-store' }); } catch (e) { throw new Error(tr('сервер не отвечает')); }
   let d = null;
   try { d = await r.json(); } catch (e) { /* не JSON */ }
   if (r.status === 404) throw new Error('old');
-  if (!r.ok) throw new Error((d && d.error) || 'ошибка сервера ' + r.status);
-  if (!d) throw new Error('странный ответ сервера');
+  if (!r.ok) throw new Error((d && d.error) || tr('ошибка сервера ') + r.status);
+  if (!d) throw new Error(tr('странный ответ сервера'));
   return d;
 }
-export const OLD_SERVER_TEXT = 'Сервер старой версии. Закрой окно InTouch и открой иконку снова — после этого всё заработает.';
-export const errText = e => (e && e.message === 'old' ? OLD_SERVER_TEXT : 'Не получилось: ' + ((e && e.message) || 'неизвестная ошибка'));
+export const OLD_SERVER_TEXT = tr('Сервер старой версии. Закрой окно InTouch и открой иконку снова — после этого всё заработает.');
+export const errText = e => (e && e.message === 'old' ? OLD_SERVER_TEXT : tr('Не получилось: ') + ((e && e.message) || tr('неизвестная ошибка')));
 
 // ---------- события между модулями ----------
 export const bus = new EventTarget();
@@ -201,11 +202,11 @@ export function canNotify() {
 }
 
 export async function askNotify() {
-  if (!canNotify()) { toast('Этот браузер не поддерживает уведомления'); return false; }
+  if (!canNotify()) { toast(tr('Этот браузер не поддерживает уведомления')); return false; }
   const res = await Notification.requestPermission();
   settings.notif = res === 'granted';
   saveSettings();
-  if (!settings.notif) toast('Уведомления не разрешены. Включи их в настройках Chrome для этого сайта.', 5000);
+  if (!settings.notif) toast(tr('Уведомления не разрешены. Включи их в настройках Chrome для этого сайта.'), 5000);
   return settings.notif;
 }
 
@@ -233,6 +234,26 @@ export function touchSeen() { save('lastSeen', Date.now()); }
 // Время последней работы приложения до этого запуска.
 export const prevSeen = load('lastSeen', null);
 
+// Цвета темы читаем один раз: getComputedStyle на каждом кадре заставляет браузер пересчитывать стили.
+const cssCache = new Map();
+export let paintGen = 0; // меняется при смене темы — графики перерисуются
 export function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  let v = cssCache.get(name);
+  if (v === undefined) {
+    v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    cssCache.set(name, v);
+  }
+  return v;
+}
+export function resetCssVars() { cssCache.clear(); paintGen++; }
+
+// Пишем в страницу, только если значение изменилось: меньше перерасчётов и перерисовок.
+export function setText(el, v) { if (el && el.textContent !== v) el.textContent = v; }
+export function setHTML(el, h) { if (el && el._h !== h) { el.innerHTML = h; el._h = h; } }
+export function setCls(el, c) { if (el && el.className !== c) el.className = c; }
+// Полоска заполнения через transform: анимация идёт без перерасчёта раскладки страницы
+export function setBar(el, frac) {
+  if (!el) return;
+  const v = 'scaleX(' + Math.max(0, Math.min(1, frac || 0)).toFixed(3) + ')';
+  if (el.style.transform !== v) el.style.transform = v;
 }

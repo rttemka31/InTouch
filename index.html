@@ -10,6 +10,18 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/app.css">
+<script>
+  // английский интерфейс: прячем страницу на долю секунды, пока не подставится перевод
+  try {
+    var l = JSON.parse(localStorage.getItem('sv.lang') || 'null'), old = false;
+    for (var i = 0; i < localStorage.length; i++) if (localStorage.key(i).indexOf('sv.') === 0) old = true;
+    var en = l ? l === 'en' : !old && !(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'ru']).some(function (x) { return /^(ru|uk|be|kk)\b/i.test(x); });
+    if (en) {
+      document.documentElement.classList.add('i18n-wait');
+      setTimeout(function () { document.documentElement.className = document.documentElement.className.replace('i18n-wait', ''); }, 2500);
+    }
+  } catch (e) {}
+</script>
 </head>
 <body>
 <header class="top">
@@ -359,6 +371,14 @@
         <button data-theme="auto">Авто</button>
         <button data-theme="light">Светлая</button>
         <button data-theme="dark">Тёмная</button>
+      </div>
+    </div>
+
+    <div class="card" id="langCard">
+      <div class="card-h"><h2>🌐 Язык · Language</h2></div>
+      <div class="seg" id="langSeg">
+        <button data-lang="ru">Русский</button>
+        <button data-lang="en">English</button>
       </div>
     </div>
 

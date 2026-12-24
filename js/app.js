@@ -1,7 +1,7 @@
 // Точка входа: вкладки, настройки, установка, резервная копия.
 import {
   $, $$, settings, saveSettings, emit, on, touchSeen, unlockAudio, alertUser, askNotify,
-  toast, allData, save, load, remove, isMobile, isPcServer,
+  toast, allData, save, load, remove, isMobile, isPcServer, resetCssVars,
 } from './util.js';
 import * as net from './net.js';
 import * as power from './power.js';
@@ -15,8 +15,9 @@ import * as lan from './lan.js';
 import * as official from './official.js';
 import * as ip from './ip.js';
 import * as layout from './layout.js';
+import { tr, DEC, lang, setLang, translatePage } from './i18n.js';
 
-const VERSION = '1.8.0'; // должна совпадать с version.json
+const VERSION = '1.9.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
@@ -97,8 +98,8 @@ async function checkUpdate(force = false) {
     const info = await r.json();
     if (!info.v || !newer(info.v, VERSION)) return 'same';
     if (!force && info.v === updateDismissed) return 'new';
-    $('#updTitle').textContent = '🎉 Вышло обновление ' + info.v;
-    $('#updNotes').textContent = info.notes || '';
+    $('#updTitle').textContent = tr('🎉 Вышло обновление ') + info.v;
+    $('#updNotes').textContent = (lang === 'en' && info.notes_en) || info.notes || '';
     $('#updateBar').hidden = false;
     $('#updateBar').dataset.v = info.v;
     return 'new';
@@ -118,7 +119,7 @@ async function pcUpdate(onStep) {
   if (remote && !newer(remote.v, VERSION)) return 'same';
   if (await checkUpdate(true) === 'new') return 'new';
   if (!remote) return 'error';
-  if (onStep) onStep('Скачиваю ' + remote.v + '…');
+  if (onStep) onStep(tr('Скачиваю ') + remote.v + '…');
   try { await fetch('api/update', { cache: 'no-store' }); } catch (e) { return 'error'; }
   for (let i = 0; i < 20; i++) {
     await sleep(2000);
@@ -136,13 +137,13 @@ async function autoUpdateCheck() {
 async function manualUpdateCheck() {
   const btn = $('#updCheck');
   btn.disabled = true;
-  btn.textContent = '🔄 Проверяю…';
+  btn.textContent = tr('🔄 Проверяю…');
   const res = isPcServer ? await pcUpdate(text => { btn.textContent = '🔄 ' + text; }) : await checkUpdate(true);
   if (isPcServer) showUpdateLog();
   btn.disabled = false;
-  btn.textContent = '🔄 Проверить обновления';
-  if (res === 'same') toast('У тебя последняя версия ' + VERSION + ' 👍');
-  else if (res === 'error') toast('Не получилось проверить. Нет интернета или сервер выключен.');
+  btn.textContent = tr('🔄 Проверить обновления');
+  if (res === 'same') toast(tr('У тебя последняя версия ') + VERSION + ' 👍');
+  else if (res === 'error') toast(tr('Не получилось проверить. Нет интернета или сервер выключен.'));
 }
 
 // На компьютере показываем, когда сервер последний раз скачивал обновление.
@@ -152,13 +153,13 @@ async function showUpdateLog() {
     const r = await fetch('api/info', { cache: 'no-store' });
     const d = await r.json();
     const last = (d.log || []).slice(-1)[0];
-    $('#updLog').textContent = last ? 'Последняя проверка: ' + last : 'Сервер ещё не проверял обновления.';
+    $('#updLog').textContent = last ? tr('Последняя проверка: ') + last : tr('Сервер ещё не проверял обновления.');
   } catch (e) { /* старый сервер без журнала */ }
 }
 
 async function applyUpdate() {
   $('#updGo').disabled = true;
-  $('#updGo').textContent = 'Обновляю…';
+  $('#updGo').textContent = tr('Обновляю…');
   try {
     // старые файлы из кэша больше не нужны — после перезагрузки придут свежие
     const keys = await caches.keys();
@@ -179,6 +180,7 @@ function showWelcome(force) {
 // ---------- тема ----------
 function applyTheme() {
   const root = document.documentElement;
+  resetCssVars();
   if (settings.theme === 'auto') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', settings.theme);
   $$('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === settings.theme));
@@ -188,6 +190,11 @@ function applyTheme() {
 
 // ---------- настройки ----------
 function bindSettings() {
+  $$('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  $('#langSeg').addEventListener('click', e => {
+    const l = e.target.closest('[data-lang]')?.dataset.lang;
+    if (l && l !== lang) setLang(l);
+  });
   $('#themeSeg').addEventListener('click', e => {
     const t = e.target.closest('[data-theme]')?.dataset.theme;
     if (!t) return;
@@ -219,16 +226,17 @@ function bindSettings() {
     if (notif.checked) await askNotify();
     else { settings.notif = false; saveSettings(); }
   });
-  $('#testAlert').addEventListener('click', () => alertUser('🔔 Проверка', 'Так будут выглядеть сигналы о свете и интернете.', { sound: 'up' }));
+  $('#testAlert').addEventListener('click', () => alertUser(tr('🔔 Проверка'), tr('Так будут выглядеть сигналы о свете и интернете.'), { sound: 'up' }));
   $('#optInterval').addEventListener('change', e => { settings.netInterval = Number(e.target.value); saveSettings(); });
   const volt = () => {
     const a = Number($('#optVMin').value), b = Number($('#optVMax').value);
-    if (a >= 100 && b <= 300 && a < b) { settings.vMin = a; settings.vMax = b; saveSettings(); } else toast('Проверь границы: нижняя должна быть меньше верхней');
+    if (a >= 100 && b <= 300 && a < b) { settings.vMin = a; settings.vMax = b; saveSettings(); } else toast(tr('Проверь границы: нижняя должна быть меньше верхней'));
   };
   $('#optVMin').addEventListener('change', volt);
   $('#optVMax').addEventListener('change', volt);
 
   $('#exportBtn').addEventListener('click', () => {
+    emit('flush'); // свежие замеры — в копию
     const blob = new Blob([JSON.stringify({ app: 'svet-i-set', v: 1, at: Date.now(), data: allData() }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     const d = new Date();
@@ -237,7 +245,7 @@ function bindSettings() {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    toast('Копия сохранена в «Загрузки»');
+    toast(tr('Копия сохранена в «Загрузки»'));
   });
   $('#importFile').addEventListener('change', async e => {
     const f = e.target.files[0];
@@ -246,21 +254,21 @@ function bindSettings() {
     try {
       const obj = JSON.parse(await f.text());
       if (obj.app !== 'svet-i-set' || !obj.data) throw new Error('not ours');
-      if (!confirm('Заменить текущие данные данными из копии?')) return;
+      if (!confirm(tr('Заменить текущие данные данными из копии?'))) return;
       Object.entries(obj.data).forEach(([k, v]) => save(k, v));
       window.__svReloading = true;
-      toast('Готово, перезапускаю…');
+      toast(tr('Готово, перезапускаю…'));
       setTimeout(() => location.reload(), 600);
     } catch (err) {
-      toast('Это не похоже на копию из этого приложения');
+      toast(tr('Это не похоже на копию из этого приложения'));
     }
   });
   $('#clearLogs').addEventListener('click', () => {
-    if (!confirm('Очистить журналы света, интернета и напряжения? Игра и график останутся.')) return;
+    if (!confirm(tr('Очистить журналы света, интернета и напряжения? Игра и график останутся.'))) return;
     ['netLog', 'netSamples', 'netSpeeds', 'volts'].forEach(remove);
     power.clearLogs();
     window.__svReloading = true;
-    toast('Журналы очищены');
+    toast(tr('Журналы очищены'));
     setTimeout(() => location.reload(), 600);
   });
 }
@@ -275,7 +283,7 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 window.addEventListener('appinstalled', () => {
   $('#installCard').hidden = true;
-  toast(isMobile ? 'Установлено! Ищи иконку на главном экране' : 'Установлено! Приложение теперь открывается как программа');
+  toast(isMobile ? tr('Установлено! Ищи иконку на главном экране') : tr('Установлено! Приложение теперь открывается как программа'));
 });
 
 function bindInstall() {
@@ -290,6 +298,8 @@ function bindInstall() {
 
 // ---------- запуск ----------
 function start() {
+  translatePage();
+  document.documentElement.classList.toggle('i18n-wait', false);
   applyTheme();
   $$('.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
   $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
@@ -310,7 +320,7 @@ function start() {
   on('tab', t => { if (t === 'more') showUpdateLog(); });
   $('#welcomeOk').addEventListener('click', () => { $('#welcome').hidden = true; save('welcomed', true); });
   $('#helpBtn').addEventListener('click', () => showWelcome(true));
-  $('#version').textContent = 'Версия ' + VERSION + '. Данные хранятся только на этом устройстве.';
+  $('#version').textContent = tr('Версия ') + VERSION + tr('. Данные хранятся только на этом устройстве.');
 
   net.init();
   power.init();

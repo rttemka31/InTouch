@@ -1,6 +1,7 @@
 // Линейный график на canvas, который можно листать пальцем вбок.
 // Точки идут через равные промежутки; подписи оси Y закреплены слева.
-import { cssVar, fmtTime, fmtDay, dayStart } from './util.js';
+import { cssVar, fmtTime, fmtDay, dayStart, paintGen, setHTML } from './util.js';
+import { tr, DEC } from './i18n.js';
 
 // ---------- подсказка при наведении (или касании) ----------
 let tipEl = null, dotEl = null, tipTimer = null;
@@ -56,12 +57,22 @@ export function lineChart(canvas, pts, opt = {}) {
   const step = opt.step || 6;
   const n = pts.length;
   const w = Math.min(5000, Math.max(viewW, PAD_L + PAD_R + Math.max(0, n - 1) * step));
+  // те же данные, размер и тема — ничего не перерисовываем
+  const last = n ? pts[n - 1] : null;
+  const ex = (opt.extra || []).map(e => { const q = e.pts[e.pts.length - 1]; return e.pts.length + ':' + (q ? q.v : ''); }).join(',');
+  const sig = [n, n ? pts[0].t : 0, last ? last.t : 0, last ? last.v : '', ex, viewW, h, paintGen, opt.band ? opt.band.join('-') : ''].join('|');
+  if (canvas._sig === sig) return;
+  canvas._sig = sig;
   const atEnd = box.scrollLeft + viewW >= box.scrollWidth - 24 || !canvas.dataset.drawn;
 
   const dpr = Math.min(2.5, window.devicePixelRatio || 1);
-  canvas.style.width = w + 'px';
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
+  // холст пересоздаём только при смене размера: это самая дорогая операция
+  if (canvas._w !== w || canvas._hh !== h || canvas._dpr !== dpr) {
+    canvas.style.width = w + 'px';
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas._w = w; canvas._hh = h; canvas._dpr = dpr;
+  }
   const c = canvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, h);
@@ -151,18 +162,18 @@ export function lineChart(canvas, pts, opt = {}) {
 
   if (!n) {
     c.fillStyle = text; c.textAlign = 'center'; c.font = '14px system-ui, sans-serif';
-    c.fillText(opt.empty || 'Пока нет данных', viewW / 2 + 10, h / 2);
+    c.fillText(opt.empty || tr('Пока нет данных'), viewW / 2 + 10, h / 2);
   }
 
   // закреплённая ось Y
   if (opt.axis) {
-    opt.axis.style.height = h + 'px';
+    if (opt.axis._hh !== h) { opt.axis.style.height = h + 'px'; opt.axis._hh = h; }
     const fmt = opt.fmt || (v => Math.round(v));
-    opt.axis.innerHTML = n ? ticks.map(t => `<span style="top:${t.y}px">${fmt(t.v)}</span>`).join('') : '';
+    setHTML(opt.axis, n ? ticks.map(t => `<span style="top:${t.y}px">${fmt(t.v)}</span>`).join('') : '');
   }
   canvas.dataset.drawn = '1';
   // данные для подсказки при наведении
   canvas._tip = { n, pts, x: tx, y: ty, h, dx, tip: opt.tip, color };
   if (!canvas._tipBound) { bindTip(canvas); canvas._tipBound = true; }
-  if (atEnd) box.scrollLeft = box.scrollWidth;
+  if (atEnd && box.scrollLeft !== box.scrollWidth - viewW) box.scrollLeft = box.scrollWidth;
 }

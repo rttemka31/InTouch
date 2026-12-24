@@ -1,25 +1,26 @@
 // «Нагрузка на сеть» компьютера. Работает, когда приложение открыто через
 // локальный сервер Windows (иконка InTouch на рабочем столе):
 // браузер сам не видит трафик компьютера, а сервер видит.
-import { $, $$, esc, on, emit, toast, isMobile, isPcServer, OLD_SERVER_TEXT, DOWN, UP } from './util.js';
+import { $, $$, esc, on, emit, toast, isMobile, isPcServer, OLD_SERVER_TEXT, DOWN, UP, setText, setHTML, setCls, setBar } from './util.js';
 import { lineChart } from './chart.js';
 import { net, setPcProbe } from './net.js';
+import { tr, DEC, lang, LOCALE } from './i18n.js';
 
 const MAX = 300; // 5 минут при опросе раз в секунду
 export const pc = { on: false, stopped: false, rx: [], tx: [], last: null, fails: 0 };
 
 const APP_NAMES = {
-  chrome: 'Google Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', opera: 'Opera', browser: 'Яндекс Браузер',
-  telegram: 'Telegram', steam: 'Steam', steamwebhelper: 'Steam', discord: 'Discord', svchost: 'Службы Windows',
+  chrome: 'Google Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', opera: 'Opera', browser: tr('Яндекс Браузер'),
+  telegram: 'Telegram', steam: 'Steam', steamwebhelper: 'Steam', discord: 'Discord', svchost: tr('Службы Windows'),
   onedrive: 'OneDrive', teams: 'Teams', 'ms-teams': 'Teams', zoom: 'Zoom', qbittorrent: 'qBittorrent',
-  utorrent: 'uTorrent', epicgameslauncher: 'Epic Games', powershell: 'InTouch (сервер)', spotify: 'Spotify',
-  whatsapp: 'WhatsApp', viber: 'Viber', skype: 'Skype', searchhost: 'Поиск Windows', system: 'Система',
+  utorrent: 'uTorrent', epicgameslauncher: 'Epic Games', powershell: tr('InTouch (сервер)'), spotify: 'Spotify',
+  whatsapp: 'WhatsApp', viber: 'Viber', skype: 'Skype', searchhost: tr('Поиск Windows'), system: tr('Система'),
 };
 
 const mbit = bytesPerSec => (bytesPerSec * 8) / 1e6;
 export function fmtMbit(v) {
   const s = v < 1 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : String(Math.round(v));
-  return s.replace('.', ',');
+  return s.replace('.', DEC);
 }
 
 async function poll() {
@@ -44,15 +45,17 @@ async function poll() {
     emit('pcstats', d);
     // скачивание и отдача видны в шапке в любом разделе
     const pill = $('#pillLoad');
-    pill.hidden = false;
-    pill.querySelector('span').innerHTML = `${DOWN} ${fmtMbit(mbit(d.rx))} &nbsp;${UP} ${fmtMbit(mbit(d.tx))} Мбит/с`;
+    if (pill.hidden) pill.hidden = false;
+    setHTML(pill.querySelector('span'), tr('{0} {1} &nbsp;{2} {3} Мбит/с', DOWN, fmtMbit(mbit(d.rx)), UP, fmtMbit(mbit(d.tx))));
     render();
   } catch (e) {
     pc.fails++;
-    if (pc.on && pc.fails >= 3) { renderDown('Сервер не отвечает. Запусти иконку InTouch на рабочем столе.'); $('#pillLoad').hidden = true; }
+    if (pc.on && pc.fails >= 3) { renderDown(tr('Сервер не отвечает. Запусти иконку InTouch на рабочем столе.')); $('#pillLoad').hidden = true; }
   }
   // свёрнутое окно опрашивает редко — этого хватает, чтобы сервер не выключился
-  setTimeout(poll, document.hidden ? 30e3 : 1000);
+  // живые цифры на «Главной» и в «Сети» — раз в секунду, в других разделах хватит раза в 2 секунды
+  const live = $('#tab-home').classList.contains('active') || $('#tab-net').classList.contains('active');
+  setTimeout(poll, document.hidden ? 30e3 : live ? 1000 : 2000);
 }
 
 export function capacity() {
@@ -69,58 +72,58 @@ function render() {
   const d = pc.last;
   if (!d || !$('#tab-net').classList.contains('active')) return;
   const rx = mbit(d.rx), tx = mbit(d.tx);
-  $('#pcRx').textContent = fmtMbit(rx);
-  $('#pcTx').textContent = fmtMbit(tx);
+  setText($('#pcRx'), fmtMbit(rx));
+  setText($('#pcTx'), fmtMbit(tx));
   const a = d.adapter;
-  $('#pcAdapter').textContent = a ? (a.kind === 'wifi' ? '📶 ' : a.kind === 'ethernet' ? '🔌 ' : '') + a.name : 'нет сети';
+  setText($('#pcAdapter'), a ? (a.kind === 'wifi' ? '📶 ' : a.kind === 'ethernet' ? '🔌 ' : '') + a.name : tr('нет сети'));
 
   const cap = capacity();
   const bar = $('#pcLoadBar');
   if (cap) {
     const pct = Math.min(100, Math.max(rx / cap.d, tx / cap.u) * 100);
-    bar.style.width = Math.max(1, pct) + '%';
-    bar.className = pct > 80 ? 'high' : pct > 50 ? 'mid' : '';
-    const word = pct > 80 ? 'сеть загружена почти полностью' : pct > 50 ? 'сеть заметно загружена' : pct > 15 ? 'сеть немного загружена' : 'сеть почти свободна';
-    $('#pcLoadTxt').textContent = `Занято ${Math.round(pct)}% канала (${fmtMbit(cap.d)} Мбит/с) — ${word}`;
-    $('#pcLoadTxt').title = cap.src === 'test' ? 'Канал — по последнему замеру скорости' : 'Канал — скорость связи с роутером. Измерь скорость интернета, чтобы процент был точнее.';
+    setBar(bar, Math.max(1, pct) / 100);
+    setCls(bar, pct > 80 ? 'high' : pct > 50 ? 'mid' : '');
+    const word = pct > 80 ? tr('сеть загружена почти полностью') : pct > 50 ? tr('сеть заметно загружена') : pct > 15 ? tr('сеть немного загружена') : tr('сеть почти свободна');
+    setText($('#pcLoadTxt'), tr('Занято {0}% канала ({1} Мбит/с) — {2}', Math.round(pct), fmtMbit(cap.d), word));
+    $('#pcLoadTxt').title = cap.src === 'test' ? tr('Канал — по последнему замеру скорости') : tr('Канал — скорость связи с роутером. Измерь скорость интернета, чтобы процент был точнее.');
   } else {
-    bar.style.width = '0';
-    $('#pcLoadTxt').textContent = '';
+    setBar(bar, 0);
+    setText($('#pcLoadTxt'), '');
   }
 
   lineChart($('#pcChart'), pc.rx, {
-    floor0: true, step: 3, axis: $('#pcAxis'), empty: 'Собираю данные…',
-    timeFmt: t => new Date(t).toLocaleTimeString('ru-RU'),
-    tip: i => `<b>${DOWN} ${fmtMbit(pc.rx[i].v)} · ${UP} ${fmtMbit(pc.tx[i] ? pc.tx[i].v : 0)}</b><span>Мбит/с · ${new Date(pc.rx[i].t).toLocaleTimeString('ru-RU')}</span>`,
+    floor0: true, step: 3, axis: $('#pcAxis'), empty: tr('Собираю данные…'),
+    timeFmt: t => new Date(t).toLocaleTimeString(LOCALE),
+    tip: i => `<b>${DOWN} ${fmtMbit(pc.rx[i].v)} · ${UP} ${fmtMbit(pc.tx[i] ? pc.tx[i].v : 0)}</b><span>${tr('Мбит/с ·')} ${new Date(pc.rx[i].t).toLocaleTimeString(LOCALE)}</span>`,
     extra: [{ pts: pc.tx, color: '#5aa9ff' }],
-    fmt: v => (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)),
+    fmt: v => (v < 10 ? v.toFixed(1).replace('.', DEC) : Math.round(v)),
   });
 
   // плитки: Wi-Fi, пинг до роутера, скорость связи
   let tiles = '';
   const w = d.wifi;
   if (a && a.kind === 'wifi' && w && w.signal != null) {
-    const q = w.signal >= 80 ? 'отличный' : w.signal >= 60 ? 'хороший' : w.signal >= 40 ? 'средний' : 'слабый';
+    const q = w.signal >= 80 ? tr('отличный') : w.signal >= 60 ? tr('хороший') : w.signal >= 40 ? tr('средний') : tr('слабый');
     tiles += `<div class="stat"><b>${w.signal}%</b><small>Wi-Fi ${q}${w.ssid ? ' · ' + esc(w.ssid) : ''}</small></div>`;
   } else if (a && a.kind === 'ethernet') {
-    tiles += '<div class="stat"><b>Кабель</b><small>подключение</small></div>';
+    tiles += tr('<div class="stat"><b>Кабель</b><small>подключение</small></div>');
   } else {
-    tiles += '<div class="stat"><b>—</b><small>сигнал Wi-Fi</small></div>';
+    tiles += tr('<div class="stat"><b>—</b><small>сигнал Wi-Fi</small></div>');
   }
   const gp = d.gwPing;
-  tiles += `<div class="stat"><b>${gp == null ? '—' : gp < 0 ? 'нет' : gp + ' мс'}</b><small>пинг до роутера</small></div>`;
+  tiles += `<div class="stat"><b>${gp == null ? '—' : gp < 0 ? tr('нет') : gp + tr(' мс')}</b><small>${tr('пинг до роутера')}</small></div>`;
   const link = (w && w.rxRate) || (a && a.speed ? a.speed / 1e6 : 0);
-  tiles += `<div class="stat"><b>${link ? fmtMbit(link) : '—'}</b><small>Мбит/с до роутера</small></div>`;
-  $('#pcStats').innerHTML = tiles;
+  tiles += `<div class="stat"><b>${link ? fmtMbit(link) : '—'}</b><small>${tr('Мбит/с до роутера')}</small></div>`;
+  setHTML($('#pcStats'), tiles);
 
   const hint = $('#pcWifiHint');
   const noWifiInfo = d.hasWifi && a && a.kind === 'wifi' && !(w && w.signal != null);
-  hint.hidden = !noWifiInfo;
-  if (noWifiInfo) hint.textContent = 'Windows скрывает сигнал Wi-Fi. Включи «Параметры → Конфиденциальность → Расположение», и он появится.';
+  if (hint.hidden !== !noWifiInfo) hint.hidden = !noWifiInfo;
+  if (noWifiInfo) hint.textContent = tr('Windows скрывает сигнал Wi-Fi. Включи «Параметры → Конфиденциальность → Расположение», и он появится.');
 
   // сколько памяти занимает сервер: при превышении лимита он перезапускается сам
-  const mem = typeof d.mem === 'number' ? ' · память ' + d.mem + ' МБ' : '';
-  $('#pcServer').textContent = pc.oldServer ? '⚠️ ' + OLD_SERVER_TEXT : 'Сервер: ' + location.host + (d.sv ? ' · версия ' + d.sv : '') + mem;
+  const mem = typeof d.mem === 'number' ? tr(' · память ') + d.mem + tr(' МБ') : '';
+  setText($('#pcServer'), pc.oldServer ? '⚠️ ' + OLD_SERVER_TEXT : tr('Сервер: ') + location.host + (d.sv ? tr(' · версия ') + d.sv : '') + mem);
 }
 
 function renderDown(text) {
@@ -128,7 +131,7 @@ function renderDown(text) {
   $('#pcRx').textContent = '—';
   $('#pcTx').textContent = '—';
   $('#pcLoadTxt').textContent = text;
-  $('#pcLoadBar').style.width = '0';
+  setBar($('#pcLoadBar'), 0);
 }
 
 async function loadApps() {
@@ -139,24 +142,25 @@ async function loadApps() {
     const apps = d.apps || [];
     $('#pcApps').innerHTML = apps.length
       ? apps.map(x => {
-        const nice = APP_NAMES[String(x.name).toLowerCase()] || x.title || x.name;
+        // «Система» — так сервер называет соединения без программы
+        const nice = APP_NAMES[String(x.name).toLowerCase()] || x.title || (x.name === 'Система' ? tr('Система') : x.name);
         const ph = placeholder(nice, x.name);
         const icon = x.icon
           ? `<img class="app-ic" src="api/appicon?n=${encodeURIComponent(x.name)}" alt="" data-n="${esc(x.name)}" data-nice="${esc(nice)}">`
-          : badge(ph, 'Windows не показывает, где лежит эта программа');
+          : badge(ph, tr('Windows не показывает, где лежит эта программа'));
         return `<li class="app">${icon}<span class="l-main">${esc(nice)}</span><span class="l-val">${x.count} ${plural(x.count)}</span></li>`;
       }).join('')
-      : '<li class="empty">Нет данных</li>';
+      : tr('<li class="empty">Нет данных</li>');
     // иконки, которые не загрузились, заменяем значком; причину видно при наведении
     $$('#pcApps img.app-ic').forEach(img => img.addEventListener('error', async () => {
       const holder = document.createElement('span');
       holder.innerHTML = badge(placeholder(img.dataset.nice, img.dataset.n), '');
       const el = holder.firstChild;
       img.replaceWith(el);
-      try { const r = await fetch(img.src); const j = await r.json(); if (j.error) el.title = 'Иконка не загрузилась: ' + j.error; } catch (e) { /* нет причины */ }
+      try { const r = await fetch(img.src); const j = await r.json(); if (j.error) el.title = tr('Иконка не загрузилась: ') + tr(j.error); } catch (e) { /* нет причины */ }
     }, { once: true }));
   } catch (e) {
-    $('#pcApps').innerHTML = '<li class="empty">Не получилось узнать</li>';
+    $('#pcApps').innerHTML = tr('<li class="empty">Не получилось узнать</li>');
   }
 }
 
@@ -184,10 +188,11 @@ function placeholder(nice, name) {
 const badge = (ph, why) => `<span class="app-ic ph" style="background:${ph.bg}"${why ? ` title="${esc(why)}"` : ''}>${esc(ph.l)}</span>`;
 
 function plural(n) {
+  if (lang === 'en') return n === 1 ? 'connection' : 'connections';
   const a = n % 10, b = n % 100;
-  if (a === 1 && b !== 11) return 'соединение';
-  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return 'соединения';
-  return 'соединений';
+  if (a === 1 && b !== 11) return tr('соединение');
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return tr('соединения');
+  return tr('соединений');
 }
 
 export function init() {
@@ -197,13 +202,13 @@ export function init() {
     return;
   }
   $('#pcStop').addEventListener('click', async () => {
-    if (!confirm('Выключить сервер? Нагрузка на сеть перестанет обновляться, пока снова не запустишь иконку.')) return;
+    if (!confirm(tr('Выключить сервер? Нагрузка на сеть перестанет обновляться, пока снова не запустишь иконку.'))) return;
     pc.stopped = true;
     try { await fetch('api/stop', { cache: 'no-store' }); } catch (e) { /* уже выключен */ }
-    renderDown('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку InTouch на рабочем столе.');
+    renderDown(tr('Сервер выключен. Чтобы снова видеть нагрузку, запусти иконку InTouch на рабочем столе.'));
     pc.on = false;
     $('#pillLoad').hidden = true;
-    toast('Сервер выключен');
+    toast(tr('Сервер выключен'));
   });
   $('#pcAppsBox').addEventListener('toggle', loadApps);
   // окно закрыли — просим сервер выключиться (при перезагрузке страницы он передумает)

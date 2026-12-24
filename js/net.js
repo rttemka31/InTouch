@@ -1,9 +1,10 @@
 // Раздел «Сеть»: есть ли интернет, пинг, скорость, журнал пропаданий.
 import {
   $, load, save, settings, saveSettings, on, emit, DOWN, UP, fmtDur, fmtDurShort, fmtDayTime, fmtTime, fmtSpeed, esc,
-  alertUser, prevSeen, toast,
+  alertUser, prevSeen, toast, setText, setCls, setHTML,
 } from './util.js';
 import { lineChart } from './chart.js';
+import { tr, DEC } from './i18n.js';
 
 const TARGETS = [
   'https://www.gstatic.com/generate_204',
@@ -46,10 +47,10 @@ export function stability() {
 }
 
 export function stabilityWord(st) {
-  if (!st || st.loss == null) return { cls: '', text: 'собираю данные' };
-  if (st.loss >= 5) return { cls: 'bad', text: 'теряются пакеты' };
-  if (st.loss >= 1 || (st.jitter != null && st.jitter > 30)) return { cls: 'warn', text: 'пинг скачет' };
-  return { cls: 'good', text: 'стабильно' };
+  if (!st || st.loss == null) return { cls: '', text: tr('собираю данные') };
+  if (st.loss >= 5) return { cls: 'bad', text: tr('теряются пакеты') };
+  if (st.loss >= 1 || (st.jitter != null && st.jitter > 30)) return { cls: 'warn', text: tr('пинг скачет') };
+  return { cls: 'good', text: tr('стабильно') };
 }
 
 const hourKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '-' + d.getHours(); };
@@ -66,6 +67,16 @@ function addHourly(ts, ms) {
       if (new Date(y, m - 1, d, h).getTime() < cutoff) delete net.hourly[key];
     }
   }
+  netDirty = true;
+}
+
+// Замеры и почасовая статистика пишутся в память телефона раз в минуту (и при сворачивании),
+// а не после каждой проверки: меньше работы для телефона и его памяти.
+let netDirty = false;
+export function flushNet() {
+  if (!netDirty || window.__svReloading) return; // данные заменены из копии или очищены — не затираем
+  netDirty = false;
+  save('netSamples', net.samples);
   save('netHourly', net.hourly);
 }
 
@@ -115,28 +126,31 @@ function setOnline(isOn, ms, gapFrom) {
   net.ping = ms;
   net.samples.push({ t: now, v: ms });
   if (net.samples.length > MAX_SAMPLES) net.samples.splice(0, net.samples.length - MAX_SAMPLES);
-  save('netSamples', net.samples);
   addHourly(now, ms);
+  const logLen = net.log.length;
+  let logChanged = false;
 
   const open = net.log.length && net.log[net.log.length - 1].e == null ? net.log[net.log.length - 1] : null;
   if (!isOn && !open) {
     // интернет пропал (если телефон спал — момент неизвестен, берём середину)
     const s = gapFrom ? Math.round((gapFrom + now) / 2) : now;
     net.log.push({ s, e: null, a: gapFrom ? 1 : 0 });
-    if (net.online === true) alertUser('📵 Интернет пропал', 'Проверяю дальше…', { tag: 'net', sound: 'down' });
+    logChanged = true;
+    if (net.online === true) alertUser(tr('📵 Интернет пропал'), tr('Проверяю дальше…'), { tag: 'net', sound: 'down' });
     net.since = s;
   } else if (isOn && open) {
     open.e = gapFrom ? Math.round((gapFrom + now) / 2) : now;
     if (gapFrom) open.a = 1;
+    logChanged = true;
     if (net.online === false) {
-      alertUser('📶 Интернет вернулся', 'Его не было ' + fmtDur(open.e - open.s), { tag: 'net', sound: 'up' });
+      alertUser(tr('📶 Интернет вернулся'), tr('Его не было ') + fmtDur(open.e - open.s), { tag: 'net', sound: 'up' });
     }
     net.since = open.e;
   } else if (net.online == null) {
     net.since = open ? open.s : (net.log.length ? net.log[net.log.length - 1].e : now);
   }
   if (net.log.length > 300) net.log.splice(0, net.log.length - 300);
-  save('netLog', net.log);
+  if (logChanged || net.log.length !== logLen) save('netLog', net.log);
   net.online = isOn;
   slowCheck();
   emit('net');
@@ -159,7 +173,7 @@ function slowCheck() {
   if (!slowSince) slowSince = Date.now();
   if (Date.now() - slowAlerted > 30 * 60e3) {
     slowAlerted = Date.now();
-    alertUser('🐢 Интернет тормозит', 'Пинг держится выше 400 мс, сейчас ' + net.ping + ' мс', { tag: 'slow', sound: 'info' });
+    alertUser(tr('🐢 Интернет тормозит'), tr('Пинг держится выше 400 мс, сейчас ') + net.ping + tr(' мс'), { tag: 'slow', sound: 'info' });
   }
 }
 
@@ -174,17 +188,17 @@ async function speedTest(auto = false) {
   dEl.textContent = '…'; uEl.textContent = '—';
   let down = null, up = null;
   try {
-    btn.textContent = 'Меряю загрузку…';
+    btn.textContent = tr('Меряю загрузку…');
     down = await measureDown(v => (dEl.textContent = fmtSpeed(v)));
     dEl.textContent = fmtSpeed(down);
-    btn.textContent = 'Меряю отдачу…';
+    btn.textContent = tr('Меряю отдачу…');
     uEl.textContent = '…';
     up = await measureUp();
     uEl.textContent = up != null ? fmtSpeed(up) : '—';
   } catch (e) {
     if (down == null) dEl.textContent = '—';
     uEl.textContent = '—';
-    if (!auto) toast('Не получилось измерить скорость. Возможно, сервер теста недоступен в твоей сети.', 5000);
+    if (!auto) toast(tr('Не получилось измерить скорость. Возможно, сервер теста недоступен в твоей сети.'), 5000);
   }
   if (down != null) {
     net.speeds.unshift({ t: Date.now(), d: down, u: up, p: net.ping, a: auto ? 1 : 0 });
@@ -192,7 +206,7 @@ async function speedTest(auto = false) {
     save('netSpeeds', net.speeds);
   }
   btn.disabled = false;
-  btn.textContent = 'Измерить скорость';
+  btn.textContent = tr('Измерить скорость');
   speedBusy = false;
   renderSpeeds();
 }
@@ -250,21 +264,21 @@ export function downtime(log, from, to) {
 
 export function connInfo() {
   const c = navigator.connection;
-  if (!c) return { type: '—', label: 'тип связи' };
-  const names = { wifi: 'Wi-Fi', cellular: 'Мобильная', ethernet: 'Кабель', bluetooth: 'Bluetooth', none: 'Нет', wimax: 'WiMAX', other: 'Другая' };
+  if (!c) return { type: '—', label: tr('тип связи') };
+  const names = { wifi: 'Wi-Fi', cellular: tr('Мобильная'), ethernet: tr('Кабель'), bluetooth: 'Bluetooth', none: tr('Нет§conn'), wimax: 'WiMAX', other: tr('Другая') };
   const eff = c.effectiveType ? c.effectiveType.toUpperCase() : '';
-  if (c.type && c.type !== 'unknown') return { type: names[c.type] || c.type, label: eff ? 'похоже на ' + eff : 'тип связи' };
+  if (c.type && c.type !== 'unknown') return { type: names[c.type] || c.type, label: eff ? tr('похоже на ') + eff : tr('тип связи') };
   // без типа (компьютер) «4G» путает — показываем словами
-  const words = { '4G': 'Быстрая', '3G': 'Средняя', '2G': 'Медленная', 'SLOW-2G': 'Очень медленная' };
-  return { type: words[eff] || '—', label: 'скорость сети' };
+  const words = { '4G': tr('Быстрая'), '3G': tr('Средняя'), '2G': tr('Медленная'), 'SLOW-2G': tr('Очень медленная') };
+  return { type: words[eff] || '—', label: tr('скорость сети') };
 }
 
 export function qualityWord(ms) {
   if (ms == null) return '';
-  if (ms < 60) return 'отлично';
-  if (ms < 120) return 'хорошо';
-  if (ms < 250) return 'средне';
-  return 'медленно';
+  if (ms < 60) return tr('отлично');
+  if (ms < 120) return tr('хорошо');
+  if (ms < 250) return tr('средне');
+  return tr('медленно');
 }
 
 export const runSpeedTest = () => speedTest(false);
@@ -272,10 +286,10 @@ export const isSpeedBusy = () => speedBusy;
 
 function quality(ms) {
   if (ms == null) return '';
-  if (ms < 60) return '🟢 Отлично: подойдёт для игр и видеозвонков';
-  if (ms < 120) return '🟢 Хорошо: видео и звонки без проблем';
-  if (ms < 250) return '🟡 Средне: сайты открываются, звонки могут подлагивать';
-  return '🔴 Медленно: страницы грузятся долго';
+  if (ms < 60) return tr('🟢 Отлично: подойдёт для игр и видеозвонков');
+  if (ms < 120) return tr('🟢 Хорошо: видео и звонки без проблем');
+  if (ms < 250) return tr('🟡 Средне: сайты открываются, звонки могут подлагивать');
+  return tr('🔴 Медленно: страницы грузятся долго');
 }
 
 // ---------- отрисовка ----------
@@ -283,37 +297,36 @@ export function render() {
   const hero = $('#netHero');
   if (!hero) return;
   const st = net.online;
-  hero.classList.toggle('good', st === true);
-  hero.classList.toggle('bad', st === false);
-  $('#netDot').className = 'big-dot ' + (st === true ? 'good' : st === false ? 'bad' : '');
-  $('#netTitle').textContent = st == null ? 'Проверяю…' : st ? 'Интернет есть' : 'Нет интернета';
-  $('#netSub').textContent = st == null ? '' : (st ? 'работает уже ' : 'не работает уже ') + fmtDur(Date.now() - net.since);
-  $('#netPing').textContent = net.ping != null ? net.ping : '—';
-  const stb = stability();
-  $('#netJit').textContent = stb.jitter != null ? String(stb.jitter).replace('.', ',') : '—';
-  $('#netLoss').textContent = stb.loss != null ? String(stb.loss).replace('.', ',') + '%' : '—';
-  $('#netLoss').className = 'kpi-v ' + stabilityWord(stb).cls;
-  const ci = connInfo();
-  $('#netType').textContent = ci.type;
-  $('#netTypeL').textContent = ci.label;
-  let qText = st ? quality(net.ping) : '';
-  if (st && stb.loss != null && stb.loss >= 5) qText = `🔴 Нестабильно: теряется ${String(stb.loss).replace('.', ',')}% пакетов — звонки и игры будут прерываться`;
-  else if (st && stb.jitter != null && stb.jitter > 30) qText = `🟡 Пинг скачет (джиттер ${String(stb.jitter).replace('.', ',')} мс) — в играх возможны лаги`;
-  $('#netQuality').textContent = st ? qText : st === false ? 'Проверяю каждые ' + settings.netInterval + ' с. Как только сеть вернётся, дам знать.' : '';
-
+  // точка в шапке видна всегда
   const pill = $('#pillNet');
-  pill.querySelector('.dot').className = 'dot ' + (st === true ? (net.ping > 250 ? 'warn' : 'good') : st === false ? 'bad' : '');
-  pill.querySelector('span').textContent = st == null ? 'Сеть…' : st ? (net.ping != null ? net.ping + ' мс' : 'Онлайн') : 'Нет сети';
+  setCls(pill.querySelector('.dot'), 'dot ' + (st === true ? (net.ping > 250 ? 'warn' : 'good') : st === false ? 'bad' : ''));
+  setText(pill.querySelector('span'), st == null ? tr('Сеть…') : st ? (net.ping != null ? net.ping + tr(' мс') : tr('Онлайн')) : tr('Нет сети'));
+  // всё остальное — только когда раздел открыт
+  if (!$('#tab-net').classList.contains('active')) return;
+  if (hero._st !== st) { hero.classList.toggle('good', st === true); hero.classList.toggle('bad', st === false); hero._st = st; }
+  setCls($('#netDot'), 'big-dot ' + (st === true ? 'good' : st === false ? 'bad' : ''));
+  setText($('#netTitle'), st == null ? tr('Проверяю…') : st ? tr('Интернет есть') : tr('Нет интернета'));
+  setText($('#netSub'), st == null ? '' : (st ? tr('работает уже ') : tr('не работает уже ')) + fmtDur(Date.now() - net.since));
+  setText($('#netPing'), net.ping != null ? String(net.ping) : '—');
+  const stb = stability();
+  setText($('#netJit'), stb.jitter != null ? String(stb.jitter).replace('.', DEC) : '—');
+  setText($('#netLoss'), stb.loss != null ? String(stb.loss).replace('.', DEC) + '%' : '—');
+  setCls($('#netLoss'), 'kpi-v ' + stabilityWord(stb).cls);
+  const ci = connInfo();
+  setText($('#netType'), ci.type);
+  setText($('#netTypeL'), ci.label);
+  let qText = st ? quality(net.ping) : '';
+  if (st && stb.loss != null && stb.loss >= 5) qText = tr('🔴 Нестабильно: теряется {0}% пакетов — звонки и игры будут прерываться', String(stb.loss).replace('.', DEC));
+  else if (st && stb.jitter != null && stb.jitter > 30) qText = tr('🟡 Пинг скачет (джиттер {0} мс) — в играх возможны лаги', String(stb.jitter).replace('.', DEC));
+  setText($('#netQuality'), st ? qText : st === false ? tr('Проверяю каждые ') + settings.netInterval + tr(' с. Как только сеть вернётся, дам знать.') : '');
 
-  if ($('#tab-net').classList.contains('active')) {
-    const lastT = net.samples.length ? net.samples[net.samples.length - 1].t : 0;
-    if (lastT !== drawnT) {
-      drawnT = lastT;
-      lineChart($('#pingChart'), net.samples, {
-        floor0: true, step: 5, axis: $('#pingAxis'), empty: 'Собираю данные…',
-        tip: i => { const p = net.samples[i]; return `<b>${p.v == null ? 'нет интернета' : p.v + ' мс'}</b><span>${fmtDayTime(p.t)}</span>`; },
-      });
-    }
+  const lastT = net.samples.length ? net.samples[net.samples.length - 1].t : 0;
+  if (lastT !== drawnT) {
+    drawnT = lastT;
+    lineChart($('#pingChart'), net.samples, {
+      floor0: true, step: 5, axis: $('#pingAxis'), empty: tr('Собираю данные…'),
+      tip: i => { const p = net.samples[i]; return `<b>${p.v == null ? tr('нет интернета') : p.v + tr(' мс')}</b><span>${fmtDayTime(p.t)}</span>`; },
+    });
     renderLog();
   }
 }
@@ -325,27 +338,27 @@ function renderLog() {
   const d1 = downtime(net.log, now - 864e5, now);
   const d7 = downtime(net.log, now - 7 * 864e5, now);
   const up = 100 - (d7.total / (7 * 864e5)) * 100;
-  $('#netStats').innerHTML =
-    `<div class="stat"><b>${d1.count}</b><small>за 24 ч</small></div>` +
-    `<div class="stat"><b>${d7.total ? fmtDurShort(d7.total) : '0'}</b><small>без сети за 7 дн</small></div>` +
-    `<div class="stat"><b>${up >= 99.95 ? '100' : up.toFixed(1).replace('.', ',')}%</b><small>время онлайн</small></div>`;
+  setHTML($('#netStats'),
+    `<div class="stat"><b>${d1.count}</b><small>${tr('за 24 ч')}</small></div>` +
+    `<div class="stat"><b>${d7.total ? fmtDurShort(d7.total) : '0'}</b><small>${tr('без сети за 7 дн')}</small></div>` +
+    `<div class="stat"><b>${up >= 99.95 ? '100' : up.toFixed(1).replace('.', DEC)}%</b><small>${tr('время онлайн')}</small></div>`);
   const items = net.log.slice(-50).reverse();
   const li = r => {
     const dur = (r.e ?? now) - r.s;
     return `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
-      `<div class="l-sub">${r.e ? 'интернета не было' : 'интернета нет до сих пор'}${r.a ? ', время примерное' : ''}</div></div>` +
+      `<div class="l-sub">${r.e ? tr('интернета не было') : tr('интернета нет до сих пор')}${r.a ? tr(', время примерное') : ''}</div></div>` +
       `<div class="l-val">${fmtDur(dur)}</div></li>`;
   };
-  $('#netLog').innerHTML = items.length ? items.slice(0, 5).map(li).join('') : '<li class="empty">Пропаданий пока не было 👍</li>';
-  $('#netMore').hidden = items.length <= 5;
-  if (items.length > 5 && $('#netMore').open) $('#netLogAll').innerHTML = items.slice(5).map(li).join('');
+  setHTML($('#netLog'), items.length ? items.slice(0, 5).map(li).join('') : tr('<li class="empty">Пропаданий пока не было 👍</li>'));
+  if ($('#netMore').hidden !== (items.length <= 5)) $('#netMore').hidden = items.length <= 5;
+  if (items.length > 5 && $('#netMore').open) setHTML($('#netLogAll'), items.slice(5).map(li).join(''));
 }
 
 function renderSpeeds() {
   const list = $('#spHistory');
   list.innerHTML = net.speeds.map(s =>
-    `<li><span class="l-sub">${esc(fmtDayTime(s.t))}${s.a ? ' · авто' : ''}</span><span class="l-val">${DOWN} ${fmtSpeed(s.d)} · ${UP} ${s.u != null ? fmtSpeed(s.u) : '—'} Мбит/с</span></li>`,
-  ).join('') || '<li class="empty">Замеров пока не было</li>';
+    `<li><span class="l-sub">${esc(fmtDayTime(s.t))}${s.a ? tr(' · авто') : ''}</span><span class="l-val">${DOWN} ${fmtSpeed(s.d)} · ${UP} ${s.u != null ? fmtSpeed(s.u) : '—'} ${tr('Мбит/с')}</span></li>`,
+  ).join('') || tr('<li class="empty">Замеров пока не было</li>');
   if (net.speeds[0]) {
     $('#spDown').textContent = fmtSpeed(net.speeds[0].d);
     $('#spUp').textContent = net.speeds[0].u != null ? fmtSpeed(net.speeds[0].u) : '—';
@@ -368,7 +381,7 @@ export function init() {
   auto.addEventListener('change', () => {
     settings.autoSpeed = Number(auto.value);
     saveSettings();
-    if (settings.autoSpeed) toast('Буду мерить скорость сам, когда есть Wi-Fi или кабель');
+    if (settings.autoSpeed) toast(tr('Буду мерить скорость сам, когда есть Wi-Fi или кабель'));
   });
   on('settings', () => { auto.value = String(settings.autoSpeed); });
   $('#netMore').addEventListener('toggle', renderLog);
@@ -380,7 +393,7 @@ export function init() {
     const last = net.speeds[0] ? net.speeds[0].t : 0;
     if (Date.now() - last >= settings.autoSpeed * 60e3) speedTest(true);
   }, 60e3);
-  $('#netCheckNow').addEventListener('click', () => { check(); toast('Проверяю…', 1200); });
+  $('#netCheckNow').addEventListener('click', () => { check(); toast(tr('Проверяю…'), 1200); });
   window.addEventListener('online', check);
   window.addEventListener('offline', () => setOnline(false, null, null));
   if (navigator.connection) navigator.connection.addEventListener('change', () => { check(); render(); });
@@ -392,4 +405,8 @@ export function init() {
   check();
   restart();
   setInterval(() => { if (!document.hidden) render(); }, 1000);
+  setInterval(flushNet, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushNet(); });
+  window.addEventListener('pagehide', flushNet);
+  on('flush', flushNet);
 }

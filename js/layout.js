@@ -18,8 +18,8 @@ const LAYOUT = {
     2: [['offCard', 'checkCard'], ['schedCard']],
   },
   more: {
-    3: [['installCard', 'pcInstallCard', 'themeCard', 'signalCard'], ['netSetCard', 'voltSetCard', 'dataCard'], ['helpCard']],
-    2: [['installCard', 'pcInstallCard', 'themeCard', 'signalCard', 'voltSetCard'], ['netSetCard', 'dataCard', 'helpCard']],
+    3: [['installCard', 'pcInstallCard', 'themeCard', 'langCard', 'signalCard'], ['netSetCard', 'voltSetCard', 'dataCard'], ['helpCard']],
+    2: [['installCard', 'pcInstallCard', 'themeCard', 'langCard', 'signalCard', 'voltSetCard'], ['netSetCard', 'dataCard', 'helpCard']],
   },
 };
 

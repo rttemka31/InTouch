@@ -2,6 +2,7 @@
 // кто подключён к домашней сети и какие Wi-Fi сети вокруг (и на каком канале свободнее).
 import { $, esc, on, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
 import { isClosed } from './layout.js';
+import { tr, DEC } from './i18n.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -12,16 +13,16 @@ const randomMac = mac => /^[0-9a-f]([26ae])/i.test(String(mac).replace(/[^0-9a-f
 
 function kind(d) {
   const n = (d.name || '').toLowerCase();
-  if (d.gateway) return { icon: '🌐', label: 'Роутер' };
-  if (d.me) return { icon: '💻', label: 'Этот компьютер' };
-  if (/iphone|ipad|android|galaxy|redmi|xiaomi|pixel|huawei|honor|oneplus|poco|realme|phone|oppo|vivo|nokia/.test(n)) return { icon: '📱', label: 'Телефон' };
-  if (/tv|bravia|chromecast|roku|firetv|fire-tv|webos|tizen|smarttv/.test(n)) return { icon: '📺', label: 'Телевизор' };
-  if (/playstation|ps4|ps5|xbox|nintendo|switch/.test(n)) return { icon: '🎮', label: 'Приставка' };
-  if (/print|epson|canon|brother|laserjet|^hp[-_]/.test(n)) return { icon: '🖨️', label: 'Принтер' };
-  if (/cam|camera|doorbell|ipc/.test(n)) return { icon: '📷', label: 'Камера' };
-  if (/desktop|laptop|notebook|macbook|imac|^pc[-_]|^win/.test(n)) return { icon: '💻', label: 'Компьютер' };
-  if (randomMac(d.mac)) return { icon: '📱', label: 'Телефон или планшет' };
-  return { icon: '❔', label: 'Устройство' };
+  if (d.gateway) return { icon: '🌐', label: tr('Роутер') };
+  if (d.me) return { icon: '💻', label: tr('Этот компьютер') };
+  if (/iphone|ipad|android|galaxy|redmi|xiaomi|pixel|huawei|honor|oneplus|poco|realme|phone|oppo|vivo|nokia/.test(n)) return { icon: '📱', label: tr('Телефон') };
+  if (/tv|bravia|chromecast|roku|firetv|fire-tv|webos|tizen|smarttv/.test(n)) return { icon: '📺', label: tr('Телевизор') };
+  if (/playstation|ps4|ps5|xbox|nintendo|switch/.test(n)) return { icon: '🎮', label: tr('Приставка') };
+  if (/print|epson|canon|brother|laserjet|^hp[-_]/.test(n)) return { icon: '🖨️', label: tr('Принтер') };
+  if (/cam|camera|doorbell|ipc/.test(n)) return { icon: '📷', label: tr('Камера') };
+  if (/desktop|laptop|notebook|macbook|imac|^pc[-_]|^win/.test(n)) return { icon: '💻', label: tr('Компьютер') };
+  if (randomMac(d.mac)) return { icon: '📱', label: tr('Телефон или планшет') };
+  return { icon: '❔', label: tr('Устройство') };
 }
 
 const shortName = n => (n ? String(n).split('.')[0] : '');
@@ -39,12 +40,12 @@ export async function scanDevices(manual = false) {
       await sleep(500);
       d = await apiGet('api/devices');
     }
-    if (d.pending) throw new Error('сканирование заняло слишком много времени');
-    if (d.error === 'no-network') throw new Error('компьютер не подключён к домашней сети');
+    if (d.pending) throw new Error(tr('сканирование заняло слишком много времени'));
+    if (d.error === 'no-network') throw new Error(tr('компьютер не подключён к домашней сети'));
     lan.devices = d.devices || [];
     lan.at = Date.now();
     lan.err = '';
-    if (manual) toast(`Нашёл устройств в сети: ${lan.devices.length}`);
+    if (manual) toast(tr('Нашёл устройств в сети: {0}', lan.devices.length));
   } catch (e) {
     lan.err = errText(e);
     if (manual) toast(lan.err, 6000);
@@ -56,23 +57,23 @@ export async function scanDevices(manual = false) {
 function renderDevices() {
   const btn = $('#lanScan');
   btn.disabled = lan.scanning;
-  btn.textContent = lan.scanning ? 'Ищу…' : 'Обновить';
+  btn.textContent = lan.scanning ? tr('Ищу…') : tr('Обновить');
   const list = $('#lanList');
   if (!lan.devices) {
-    list.innerHTML = `<li class="empty">${lan.scanning ? 'Ищу устройства в сети, это займёт пару секунд…' : esc(lan.err || 'Нажми «Обновить»')}</li>`;
+    list.innerHTML = `<li class="empty">${lan.scanning ? tr('Ищу устройства в сети, это займёт пару секунд…') : esc(lan.err || tr('Нажми «Обновить»'))}</li>`;
     $('#lanCount').textContent = '';
     return;
   }
   const devs = [...lan.devices].sort((a, b) => (b.gateway - a.gateway) || (b.me - a.me) || (b.online - a.online) || (ipNum(a.ip) - ipNum(b.ip)));
-  $('#lanCount').textContent = devs.length + ' устр.';
+  $('#lanCount').textContent = devs.length + tr(' устр.');
   list.innerHTML = devs.map(d => {
     const k = kind(d);
-    const name = d.me ? 'Этот компьютер' : shortName(d.name) || k.label;
+    const name = d.me ? tr('Этот компьютер') : shortName(d.name) || k.label;
     const sub = [d.ip, k.label !== name ? k.label : '', fmtMac(d.mac)].filter(Boolean).join(' · ');
     return `<li><div class="dv-i">${k.icon}</div><div class="l-main"><div>${esc(name)}</div><div class="l-sub">${esc(sub)}</div></div>` +
-      `<div class="dv-st ${d.online ? 'on' : ''}">${d.online ? (d.rtt != null ? d.rtt + ' мс' : 'в сети') : 'был недавно'}</div></li>`;
+      `<div class="dv-st ${d.online ? 'on' : ''}">${d.online ? (d.rtt != null ? d.rtt + tr(' мс') : tr('в сети')) : tr('был недавно')}</div></li>`;
   }).join('');
-  $('#lanTime').textContent = lan.at ? 'Обновлено ' + fmtDurShort(Date.now() - lan.at) + ' назад' : '';
+  $('#lanTime').textContent = lan.at ? tr('Обновлено ') + fmtDurShort(Date.now() - lan.at) + tr(' назад') : '';
 }
 
 // ---------- соседские Wi-Fi сети ----------
@@ -125,14 +126,14 @@ function analyze(w) {
       const curV = load24(mine.channel);
       const near = all.filter(x => x.band === '2.4' && !x.own && Math.abs(x.channel - mine.channel) <= 4).length;
       advice = best.ch !== mine.channel && best.v < curV * 0.6
-        ? `Твоя сеть на канале ${mine.channel} (2,4 ГГц), рядом ${near} сетей. Свободнее канал ${best.ch} — его можно выбрать в настройках роутера.`
-        : `Твоя сеть на канале ${mine.channel} (2,4 ГГц) — это один из самых свободных каналов 👍`;
+        ? tr('Твоя сеть на канале {0} (2,4 ГГц), рядом {1} сетей. Свободнее канал {2} — его можно выбрать в настройках роутера.', mine.channel, near, best.ch)
+        : tr('Твоя сеть на канале {0} (2,4 ГГц) — это один из самых свободных каналов 👍', mine.channel);
     } else {
       const cands = [36, 40, 44, 48, 149, 153, 157, 161].map(ch => ({ ch, v: count(mine.band, ch) })).sort((a, b) => a.v - b.v);
       const curN = count(mine.band, mine.channel);
       advice = curN >= 2 && cands[0].v < curN
-        ? `Твоя сеть на канале ${mine.channel} (${mine.band} ГГц), там ещё ${curN} сетей. Свободнее канал ${cands[0].ch}.`
-        : `Твоя сеть на канале ${mine.channel} (${mine.band} ГГц), он почти свободен 👍`;
+        ? tr('Твоя сеть на канале {0} ({1} ГГц), там ещё {2} сетей. Свободнее канал {3}.', mine.channel, mine.band, curN, cands[0].ch)
+        : tr('Твоя сеть на канале {0} ({1} ГГц), он почти свободен 👍', mine.channel, mine.band);
     }
   }
   return { all, mine, advice };
@@ -141,22 +142,22 @@ function analyze(w) {
 function renderWifi() {
   const btn = $('#wifiScan');
   btn.disabled = lan.wifiBusy;
-  btn.textContent = lan.wifiBusy ? 'Ищу…' : 'Обновить';
+  btn.textContent = lan.wifiBusy ? tr('Ищу…') : tr('Обновить');
   const w = lan.wifi;
-  if (!w) { $('#wifiBody').innerHTML = `<p class="hint first">${lan.wifiBusy ? 'Ищу сети вокруг…' : esc(lan.wifiErr || 'Нажми «Обновить»')}</p>`; return; }
+  if (!w) { $('#wifiBody').innerHTML = `<p class="hint first">${lan.wifiBusy ? tr('Ищу сети вокруг…') : esc(lan.wifiErr || tr('Нажми «Обновить»'))}</p>`; return; }
   if (w.error === 'location') {
-    $('#wifiBody').innerHTML = '<p class="hint first">Windows скрывает список сетей. Включи «Параметры → Конфиденциальность → Расположение» и нажми «Обновить».</p>';
+    $('#wifiBody').innerHTML = tr('<p class="hint first">Windows скрывает список сетей. Включи «Параметры → Конфиденциальность → Расположение» и нажми «Обновить».</p>');
     return;
   }
   const a = analyze(w);
-  if (!a.all.length) { $('#wifiBody').innerHTML = '<p class="hint first">Сетей вокруг не видно.</p>'; return; }
+  if (!a.all.length) { $('#wifiBody').innerHTML = tr('<p class="hint first">Сетей вокруг не видно.</p>'); return; }
   // столбики по каналам 2,4 ГГц
   const per = ch => a.all.filter(x => x.band === '2.4' && x.channel === ch).length;
   const maxN = Math.max(1, ...Array.from({ length: 13 }, (_, i) => per(i + 1)));
   const bars24 = Array.from({ length: 13 }, (_, i) => {
     const ch = i + 1, n = per(ch);
     const own = a.mine && a.mine.band === '2.4' && a.mine.channel === ch;
-    return `<div class="ch${own ? ' own' : ''}" title="Канал ${ch}: ${n} сетей"><b>${n || ''}</b><i style="height:${n ? Math.max(8, (n / maxN) * 100) : 2}%"></i><small>${ch}</small></div>`;
+    return `<div class="ch${own ? ' own' : ''}" title="${tr('Канал')} ${ch}: ${n} ${tr('сетей')}"><b>${n || ''}</b><i style="height:${n ? Math.max(8, (n / maxN) * 100) : 2}%"></i><small>${ch}</small></div>`;
   }).join('');
   const ch5 = [...new Set(a.all.filter(x => x.band !== '2.4').map(x => x.channel))].sort((x, y) => x - y);
   const list5 = ch5.map(ch => {
@@ -166,12 +167,12 @@ function renderWifi() {
   }).join('');
   $('#wifiBody').innerHTML =
     (a.advice ? `<div class="dg-verdict good"><b>${esc(a.advice)}</b></div>` : '') +
-    `<div class="tl-label">2,4 ГГц — сколько сетей на каждом канале</div><div class="chbars">${bars24}</div>` +
-    (list5 ? `<div class="tl-label">5 ГГц — занятые каналы</div><div class="ch5s">${list5}</div>` : '') +
+    `<div class="tl-label">${tr('2,4 ГГц — сколько сетей на каждом канале')}</div><div class="chbars">${bars24}</div>` +
+    (list5 ? `<div class="tl-label">${tr('5 ГГц — занятые каналы')}</div><div class="ch5s">${list5}</div>` : '') +
     `<ul class="list compact">${a.all.slice(0, 15).map(x =>
-      `<li><div class="l-main"><div>${x.own ? '⭐ ' : ''}${esc(x.ssid || 'Скрытая сеть')}${x.own ? ' <span class="tag">твоя</span>' : ''}</div>` +
-      `<div class="l-sub">канал ${x.channel} · ${x.band} ГГц</div></div><div class="sig"><i style="width:${x.signal}%"></i></div><span class="l-val">${x.signal}%</span></li>`).join('')}</ul>` +
-    `<p class="hint">Всего рядом ${new Set(a.all.map(x => x.ssid + x.channel)).size} точек доступа. Обновлено ${fmtDurShort(Date.now() - lan.wifiAt)} назад.</p>`;
+      `<li><div class="l-main"><div>${x.own ? '⭐ ' : ''}${esc(x.ssid || tr('Скрытая сеть'))}${x.own ? tr(' <span class="tag">твоя</span>') : ''}</div>` +
+      `<div class="l-sub">${tr('канал')} ${x.channel} · ${x.band} ${tr('ГГц')}</div></div><div class="sig"><i style="width:${x.signal}%"></i></div><span class="l-val">${x.signal}%</span></li>`).join('')}</ul>` +
+    `<p class="hint">${tr('Всего рядом')} ${new Set(a.all.map(x => x.ssid + x.channel)).size} ${tr('точек доступа. Обновлено')} ${fmtDurShort(Date.now() - lan.wifiAt)} ${tr('назад.')}</p>`;
 }
 
 export function init() {

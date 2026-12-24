@@ -2,6 +2,7 @@
 // и говорим простыми словами, где проблема.
 import { $, esc, on, emit, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
 import { net, stability } from './net.js';
+import { tr, DEC } from './i18n.js';
 
 // Сайты для проверки. Достаточно любого ответа сервера, поэтому берём маленький favicon.
 const SERVICES = [
@@ -33,37 +34,37 @@ function verdict(r) {
   const allFail = failed.length === r.services.length;
   const st = r.stab;
   if (!r.online) {
-    return { key: 'device', cls: 'bad', short: 'Нет сети', title: '📵 Устройство не подключено к сети', tip: 'Проверь, включён ли Wi-Fi или мобильный интернет, или подключён ли кабель.' };
+    return { key: 'device', cls: 'bad', short: tr('Нет сети'), title: tr('📵 Устройство не подключено к сети'), tip: tr('Проверь, включён ли Wi-Fi или мобильный интернет, или подключён ли кабель.') };
   }
   if (r.pc) {
     const gw = r.pc.gw;
     if (gw && gw.n >= 3 && gw.loss >= 60) {
-      return { key: 'router', cls: 'bad', short: 'Роутер', title: '🏠 Роутер не отвечает', tip: 'Проверь кабель или Wi-Fi до роутера и что у роутера горят индикаторы. Помогает его перезагрузка.' };
+      return { key: 'router', cls: 'bad', short: tr('Роутер'), title: tr('🏠 Роутер не отвечает'), tip: tr('Проверь кабель или Wi-Fi до роутера и что у роутера горят индикаторы. Помогает его перезагрузка.') };
     }
     const inet = r.pc.inet;
     const inetDown = inet && inet.n >= 3 && inet.loss >= 60;
     if (allFail && inetDown) {
-      return { key: 'provider', cls: 'bad', short: 'Провайдер', title: '🌐 Роутер работает, а интернета нет', tip: 'Проблема у провайдера или роутер потерял с ним связь. Перезагрузи роутер; если не поможет — звони провайдеру.' };
+      return { key: 'provider', cls: 'bad', short: tr('Провайдер'), title: tr('🌐 Роутер работает, а интернета нет'), tip: tr('Проблема у провайдера или роутер потерял с ним связь. Перезагрузи роутер; если не поможет — звони провайдеру.') };
     }
     if (!r.pc.dnsOk && !inetDown) {
-      return { key: 'dns', cls: 'bad', short: 'DNS', title: '🔤 Интернет есть, но сайты не открываются по имени', tip: 'Сломался DNS. Перезагрузи роутер или поставь в настройках сети DNS 1.1.1.1 и 8.8.8.8.' };
+      return { key: 'dns', cls: 'bad', short: 'DNS', title: tr('🔤 Интернет есть, но сайты не открываются по имени'), tip: tr('Сломался DNS. Перезагрузи роутер или поставь в настройках сети DNS 1.1.1.1 и 8.8.8.8.') };
     }
   }
   if (allFail) {
-    return { key: 'provider', cls: 'bad', short: 'Нет сети', title: '🌐 Интернета нет', tip: isPcServer ? 'Перезагрузи роутер; если не поможет — звони провайдеру.' : 'Роутер это или провайдер — с телефона не различить. Перезагрузи роутер; на компьютере с иконкой InTouch проверка точнее.' };
+    return { key: 'provider', cls: 'bad', short: tr('Нет сети'), title: tr('🌐 Интернета нет'), tip: isPcServer ? tr('Перезагрузи роутер; если не поможет — звони провайдеру.') : tr('Роутер это или провайдер — с телефона не различить. Перезагрузи роутер; на компьютере с иконкой InTouch проверка точнее.') };
   }
   if (failed.length) {
     const names = failed.map(s => s.name).join(', ');
-    return { key: 'services', cls: 'warn', short: 'Сервисы', title: `🧩 Не открываются: ${names}`, tip: 'Интернет в порядке, проблема у этих сервисов (сбой или блокировка).' };
+    return { key: 'services', cls: 'warn', short: tr('Сервисы'), title: tr('🧩 Не открываются: {0}', names), tip: tr('Интернет в порядке, проблема у этих сервисов (сбой или блокировка).') };
   }
   if (st && st.loss != null && st.loss >= 5) {
-    return { key: 'unstable', cls: 'warn', short: 'Нестабильно', title: `📉 Интернет работает, но теряет ${String(st.loss).replace('.', ',')}% пакетов`, tip: 'Похоже на слабый Wi-Fi или перегруженный канал. Подойди ближе к роутеру или проверь «Соседские сети».' };
+    return { key: 'unstable', cls: 'warn', short: tr('Нестабильно'), title: tr('📉 Интернет работает, но теряет {0}% пакетов', String(st.loss).replace('.', DEC)), tip: tr('Похоже на слабый Wi-Fi или перегруженный канал. Подойди ближе к роутеру или проверь «Соседские сети».') };
   }
   const slow = r.services.filter(s => s.ms > 1500).map(s => s.name);
   if (slow.length) {
-    return { key: 'slow', cls: 'warn', short: 'Медленно', title: `🐢 Медленно открываются: ${slow.join(', ')}`, tip: 'Интернет работает, но эти сайты отвечают долго.' };
+    return { key: 'slow', cls: 'warn', short: tr('Медленно'), title: tr('🐢 Медленно открываются: {0}', slow.join(', ')), tip: tr('Интернет работает, но эти сайты отвечают долго.') };
   }
-  return { key: 'ok', cls: 'good', short: 'Всё ок', title: '✅ Всё работает', tip: isPcServer ? 'Роутер, провайдер, DNS и сервисы отвечают.' : 'Интернет и сервисы отвечают.' };
+  return { key: 'ok', cls: 'good', short: tr('Всё ок'), title: tr('✅ Всё работает'), tip: isPcServer ? tr('Роутер, провайдер, DNS и сервисы отвечают.') : tr('Интернет и сервисы отвечают.') };
 }
 
 export async function run(manual = false) {
@@ -98,34 +99,34 @@ export function render() {
   if (!box) return;
   const btn = $('#diagRun');
   btn.disabled = diag.running;
-  btn.textContent = diag.running ? 'Проверяю…' : 'Проверить';
+  btn.textContent = diag.running ? tr('Проверяю…') : tr('Проверить');
   const r = diag.result;
   if (!r) {
-    box.innerHTML = `<p class="hint first">${diag.running ? 'Проверяю роутер, интернет и сервисы…' : 'Нажми «Проверить», и я найду, где именно проблема.'}</p>`;
+    box.innerHTML = `<p class="hint first">${diag.running ? tr('Проверяю роутер, интернет и сервисы…') : tr('Нажми «Проверить», и я найду, где именно проблема.')}</p>`;
     return;
   }
   const v = r.verdict;
   const okCount = r.services.filter(s => s.ms != null).length;
   const pcd = r.pc;
   const gwState = !pcd ? 'unknown' : (pcd.gw && pcd.gw.n >= 3 && pcd.gw.loss >= 60) ? 'bad' : pcd.gw ? 'good' : 'unknown';
-  const gwSub = !pcd ? (isPcServer ? 'нет данных' : 'не видно с телефона') : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + ' мс' : pcd.gw ? 'не отвечает' : 'нет данных';
+  const gwSub = !pcd ? (isPcServer ? tr('нет данных') : tr('не видно с телефона')) : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + tr(' мс') : pcd.gw ? tr('не отвечает') : tr('нет данных');
   const inetState = v.key === 'provider' ? 'bad' : (okCount ? 'good' : 'bad');
   const dnsState = pcd ? (pcd.dnsOk ? 'good' : 'bad') : (okCount ? 'good' : 'unknown');
   const svcState = okCount === r.services.length ? 'good' : okCount ? 'warn' : 'bad';
   box.innerHTML =
     `<div class="dg-verdict ${v.cls}"><b>${esc(v.title)}</b><span>${esc(v.tip)}</span></div>` +
     '<div class="dg-chain">' +
-      node(isPcServer ? 'ПК' : 'Телефон', isPcServer ? '💻' : '📱', r.online ? 'good' : 'bad', r.online ? 'в сети' : 'нет сети') +
-      node('Роутер', '🏠', r.online ? gwState : 'unknown', gwSub) +
-      node('Интернет', '🌐', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + ' мс' : '') +
-      node('DNS', '🔤', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + ' мс' : '') +
-      node('Сервисы', '🧩', r.online ? svcState : 'unknown', `${okCount} из ${r.services.length}`) +
+      node(isPcServer ? tr('ПК') : tr('Телефон'), isPcServer ? '💻' : '📱', r.online ? 'good' : 'bad', r.online ? tr('в сети') : tr('нет сети')) +
+      node(tr('Роутер'), '🏠', r.online ? gwState : 'unknown', gwSub) +
+      node(tr('Интернет'), '🌐', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + tr(' мс') : '') +
+      node('DNS', '🔤', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + tr(' мс') : '') +
+      node(tr('Сервисы'), '🧩', r.online ? svcState : 'unknown', tr('{0} из {1}', okCount, r.services.length)) +
     '</div>' +
     '<div class="dg-svc">' + r.services.map(s =>
-      `<div class="dg-chip ${s.ms == null ? 'bad' : s.ms > 1500 ? 'warn' : 'good'}"><i></i>${esc(s.name)}<small>${s.ms == null ? 'нет' : s.ms + ' мс'}</small></div>`).join('') +
+      `<div class="dg-chip ${s.ms == null ? 'bad' : s.ms > 1500 ? 'warn' : 'good'}"><i></i>${esc(s.name)}<small>${s.ms == null ? tr('нет§svc') : s.ms + tr(' мс')}</small></div>`).join('') +
     '</div>' +
-    (r.pcErr ? `<p class="hint">Роутер и DNS не проверены. ${esc(r.pcErr)}</p>` : '') +
-    `<p class="hint">Проверено ${fmtDurShort(Date.now() - diag.at)} назад.</p>`;
+    (r.pcErr ? `<p class="hint">${tr('Роутер и DNS не проверены.')} ${esc(r.pcErr)}</p>` : '') +
+    `<p class="hint">${tr('Проверено')} ${fmtDurShort(Date.now() - diag.at)} ${tr('назад.')}</p>`;
 }
 
 export function init() {

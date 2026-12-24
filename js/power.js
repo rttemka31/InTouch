@@ -1,10 +1,11 @@
 // Раздел «Свет»: отслеживаем свет по зарядке телефона, журнал, напряжение, режим монитора.
 import {
   $, load, save, settings, on, emit, fmtDur, fmtDurShort, fmtClock, fmtDayTime, fmtTime, esc,
-  alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid, isMobile,
+  alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid, isMobile, setText, setHTML, setCls, setBar,
 } from './util.js';
 import { lineChart } from './chart.js';
 import { downtime, net } from './net.js';
+import { tr, DEC } from './i18n.js';
 
 export const power = {
   supported: null,
@@ -26,7 +27,7 @@ function device() {
   if (power.level != null && (power.level < 1 || power.charging === false)) return 'laptop';
   return 'pc';
 }
-const DEV = { phone: 'Телефон', laptop: 'Ноутбук', pc: 'Компьютер' };
+const DEV = { phone: tr('Телефон'), laptop: tr('Ноутбук'), pc: tr('Компьютер') };
 
 const openOutage = () => {
   const r = power.log[power.log.length - 1];
@@ -45,7 +46,7 @@ function startOutage(when, approx, manual) {
   power.mon.state = 'off';
   power.mon.since = when;
   persist();
-  alertUser('🕯️ Свет пропал', 'Время: ' + fmtTime(when) + (approx ? ' (примерно)' : ''), { tag: 'power', sound: 'down', vib: [400, 150, 400] });
+  alertUser(tr('🕯️ Свет пропал'), tr('Время: ') + fmtTime(when) + (approx ? tr(' (примерно)') : ''), { tag: 'power', sound: 'down', vib: [400, 150, 400] });
   emit('power');
 }
 
@@ -57,7 +58,7 @@ function endOutage(when, approx) {
   power.mon.state = power.charging ? 'on' : 'idle';
   power.mon.since = r.e;
   persist();
-  alertUser('💡 Свет дали!', 'Света не было ' + fmtDur(r.e - r.s), { tag: 'power', sound: 'up' });
+  alertUser(tr('💡 Свет дали!'), tr('Света не было ') + fmtDur(r.e - r.s), { tag: 'power', sound: 'up' });
   emit('power');
   emit('powerRestored', r);
 }
@@ -132,7 +133,7 @@ function handleUps(u) {
   }
   if (u.onBattery && u.pct <= 25 && !upsLowAlerted) {
     upsLowAlerted = true;
-    alertUser('🔋 ИБП садится: ' + u.pct + '%', 'Сохрани работу: скоро компьютер выключится', { tag: 'ups', sound: 'down', vib: [500, 200, 500] });
+    alertUser(tr('🔋 ИБП садится: ') + u.pct + '%', tr('Сохрани работу: скоро компьютер выключится'), { tag: 'ups', sound: 'down', vib: [500, 200, 500] });
   }
   if (!u.onBattery) upsLowAlerted = false;
   renderUps();
@@ -141,32 +142,32 @@ function handleUps(u) {
 export function upsSummary() {
   const u = power.ups;
   if (!u) return null;
-  const rt = u.runtime ? 'хватит на ~' + fmtDur(u.runtime * 60e3) : '';
-  if (u.onBattery) return { cls: u.pct <= 25 ? 'bad' : 'warn', value: u.pct + '%', sub: 'работает от батареи' + (rt ? ' · ' + rt : '') };
-  return { cls: 'good', value: u.pct + '%', sub: (u.pct >= 99 ? 'от сети, заряжен' : 'от сети, заряжается') };
+  const rt = u.runtime ? tr('хватит на ~') + fmtDur(u.runtime * 60e3) : '';
+  if (u.onBattery) return { cls: u.pct <= 25 ? 'bad' : 'warn', value: u.pct + '%', sub: tr('работает от батареи') + (rt ? ' · ' + rt : '') };
+  return { cls: 'good', value: u.pct + '%', sub: (u.pct >= 99 ? tr('от сети, заряжен') : tr('от сети, заряжается')) };
 }
 
 function renderUps() {
   const u = power.ups;
   if (!u || !$('#tab-power').classList.contains('active')) return;
   const s = upsSummary();
-  $('#upsName').textContent = u.name || 'ИБП';
-  $('#upsPct').textContent = u.pct + '%';
-  $('#upsPct').className = 'ups-pct ' + s.cls;
+  setText($('#upsName'), u.name || tr('ИБП'));
+  setText($('#upsPct'), u.pct + '%');
+  setCls($('#upsPct'), 'ups-pct ' + s.cls);
   const bar = $('#upsBar');
-  bar.style.width = Math.max(2, Math.min(100, u.pct)) + '%';
-  bar.className = u.pct <= 25 ? 'high' : u.onBattery ? 'mid' : '';
-  $('#upsState').textContent = u.onBattery ? '⚡ Света нет — компьютер работает от батареи ИБП' : '🔌 ИБП работает от сети';
-  $('#upsRun').textContent = u.runtime ? 'Заряда хватит примерно на ' + fmtDur(u.runtime * 60e3) : (u.onBattery ? 'Время работы ИБП не сообщает' : '');
+  setBar(bar, Math.max(2, Math.min(100, u.pct)) / 100);
+  setCls(bar, u.pct <= 25 ? 'high' : u.onBattery ? 'mid' : '');
+  setText($('#upsState'), u.onBattery ? tr('⚡ Света нет — компьютер работает от батареи ИБП') : tr('🔌 ИБП работает от сети'));
+  setText($('#upsRun'), u.runtime ? tr('Заряда хватит примерно на ') + fmtDur(u.runtime * 60e3) : (u.onBattery ? tr('Время работы ИБП не сообщает') : ''));
 }
 
 // ---------- отрисовка ----------
 const shortDur = ms => {
   const m = Math.round(ms / 60000);
   if (!m) return '0';
-  if (m < 60) return m + 'м';
+  if (m < 60) return m + tr('м');
   const h = m / 60;
-  return (h < 10 ? h.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(h)) + 'ч';
+  return (h < 10 ? h.toFixed(1).replace('.', DEC).replace(',0', '') : Math.round(h)) + tr('ч');
 };
 
 export function render() {
@@ -176,69 +177,81 @@ export function render() {
   const open = openOutage();
   const off = st === 'off' && open;
   const now = Date.now();
-  hero.classList.toggle('bad', !!off);
-  hero.classList.toggle('good', st === 'on');
-  hero.classList.toggle('warn', !off && st !== 'on');
+  // значок в шапке виден в любом разделе
+  const pill = $('#pillPower');
+  setCls(pill.querySelector('.dot'), 'dot ' + (off ? 'bad' : st === 'on' ? 'good' : ''));
+  setText(pill.querySelector('span'), off ? tr('Нет {0}', fmtClock(now - open.s)) : st === 'on' ? tr('Свет есть') : tr('Не на зарядке'));
+  if (!$('#monitor').hidden) renderMonitor();
+  if (!$('#tab-power').classList.contains('active')) return;
+  const hk = (off ? 'bad' : '') + (st === 'on' ? 'good' : '') + (!off && st !== 'on' ? 'warn' : '');
+  if (hero._k !== hk) {
+    hero.classList.toggle('bad', !!off);
+    hero.classList.toggle('good', st === 'on');
+    hero.classList.toggle('warn', !off && st !== 'on');
+    hero._k = hk;
+  }
 
   const icon = $('#powIcon'), title = $('#powTitle'), sub = $('#powSub'), timer = $('#powTimer');
   let actions = '';
   if (off) {
-    icon.textContent = '🕯️';
-    title.textContent = 'Света нет';
-    sub.textContent = 'с ' + fmtDayTime(open.s) + (open.a ? ' (примерно)' : '') + (open.m ? ', отмечено вручную' : '');
-    timer.hidden = false;
-    timer.textContent = fmtClock(now - open.s);
-    if (!open.m) actions += `<button class="btn ghost small" data-act="notOutage">${isMobile ? 'Это я снял(а) телефон с зарядки' : 'Это я отключил(а) зарядку'}</button>`;
-    else actions += '<button class="btn small" data-act="manOn">💡 Свет дали</button>';
+    setText(icon, '🕯️');
+    setText(title, tr('Света нет'));
+    setText(sub, tr('с {0}', fmtDayTime(open.s)) + (open.a ? tr(' (примерно)') : '') + (open.m ? tr(', отмечено вручную') : ''));
+    if (timer.hidden) timer.hidden = false;
+    setText(timer, fmtClock(now - open.s));
+    if (!open.m) actions += `<button class="btn ghost small" data-act="notOutage">${isMobile ? tr('Это я снял(а) телефон с зарядки') : tr('Это я отключил(а) зарядку')}</button>`;
+    else actions += tr('<button class="btn small" data-act="manOn">💡 Свет дали</button>');
   } else if (st === 'on') {
-    icon.textContent = '💡';
-    title.textContent = 'Свет есть';
+    setText(icon, '💡');
+    setText(title, tr('Свет есть'));
     const d = device();
-    sub.textContent = (d === 'pc' ? 'Компьютер работает от сети' : DEV[d] + ' заряжается от сети') + ', уже ' + fmtDur(now - (power.mon.since || now));
-    timer.hidden = true;
+    setText(sub, (d === 'pc' ? tr('Компьютер работает от сети') : DEV[d] + tr(' заряжается от сети')) + tr(', уже ') + fmtDur(now - (power.mon.since || now)));
+    if (!timer.hidden) timer.hidden = true;
   } else if (power.supported === false) {
-    icon.textContent = '❔';
-    title.textContent = 'Нет данных о зарядке';
-    sub.textContent = 'Этот браузер их не даёт. Открой приложение в Google Chrome или отмечай свет вручную.';
-    timer.hidden = true;
+    setText(icon, '❔');
+    setText(title, tr('Нет данных о зарядке'));
+    setText(sub, tr('Этот браузер их не даёт. Открой приложение в Google Chrome или отмечай свет вручную.'));
+    if (!timer.hidden) timer.hidden = true;
   } else if (power.supported == null) {
-    icon.textContent = '⏳';
-    title.textContent = 'Проверяю зарядку…';
-    sub.textContent = '';
-    timer.hidden = true;
+    setText(icon, '⏳');
+    setText(title, tr('Проверяю зарядку…'));
+    setText(sub, '');
+    if (!timer.hidden) timer.hidden = true;
   } else {
-    icon.textContent = '🔌';
-    title.textContent = isMobile ? 'Поставь телефон на зарядку' : 'Подключи ноутбук к розетке';
-    sub.textContent = 'Тогда я замечу, когда пропадёт свет.';
-    timer.hidden = true;
+    setText(icon, '🔌');
+    setText(title, isMobile ? tr('Поставь телефон на зарядку') : tr('Подключи ноутбук к розетке'));
+    setText(sub, tr('Тогда я замечу, когда пропадёт свет.'));
+    if (!timer.hidden) timer.hidden = true;
   }
-  $('#powActions').innerHTML = actions;
+  setHTML($('#powActions'), actions);
 
   const bat = $('#powBattery');
   if (power.level != null && device() !== 'pc') {
     const pct = Math.round(power.level * 100);
-    let txt = '🔋 ' + pct + '% · ' + (power.charging ? 'заряжается' : 'не заряжается');
+    let txt = '🔋 ' + pct + '% · ' + (power.charging ? tr('заряжается') : tr('не заряжается'));
     const b = power.battery;
-    if (b && !b.charging && isFinite(b.dischargingTime) && b.dischargingTime > 0) txt += ' · хватит примерно на ' + fmtDur(b.dischargingTime * 1000);
-    bat.textContent = txt;
-  } else bat.textContent = '';
+    if (b && !b.charging && isFinite(b.dischargingTime) && b.dischargingTime > 0) txt += tr(' · хватит примерно на ') + fmtDur(b.dischargingTime * 1000);
+    setText(bat, txt);
+  } else setText(bat, '');
 
-  const pill = $('#pillPower');
-  pill.querySelector('.dot').className = 'dot ' + (off ? 'bad' : st === 'on' ? 'good' : '');
-  pill.querySelector('span').textContent = off ? 'Нет ' + fmtClock(now - open.s) : st === 'on' ? 'Свет есть' : 'Не на зарядке';
-
-  if ($('#tab-power').classList.contains('active')) { renderStats(); renderLog(); }
-  if (!$('#monitor').hidden) renderMonitor();
+  renderStats();
+  renderLog();
 }
 
+let statsKey = '';
 function renderStats() {
   const now = Date.now();
+  // статистика за 30 дней меняется редко: пересчитываем при новой записи или раз в 30 секунд
+  const lastRec = power.log[power.log.length - 1];
+  const key = power.log.length + ':' + (lastRec ? lastRec.e || 0 : 0) + ':' + Math.floor(now / 30e3);
+  if (key === statsKey) return;
+  statsKey = key;
   const d1 = downtime(power.log, now - 864e5, now);
   const d7 = downtime(power.log, now - 7 * 864e5, now);
-  $('#powStats').innerHTML =
-    `<div class="stat"><b>${d1.count}</b><small>раз за 24 ч</small></div>` +
-    `<div class="stat"><b>${d7.total ? fmtDurShort(d7.total) : '0'}</b><small>всего за 7 дн</small></div>` +
-    `<div class="stat"><b>${d7.longest ? fmtDurShort(d7.longest) : '—'}</b><small>самое долгое</small></div>`;
+  setHTML($('#powStats'),
+    `<div class="stat"><b>${d1.count}</b><small>${tr('раз за 24 ч')}</small></div>` +
+    `<div class="stat"><b>${d7.total ? fmtDurShort(d7.total) : '0'}</b><small>${tr('всего за 7 дн')}</small></div>` +
+    `<div class="stat"><b>${d7.longest ? fmtDurShort(d7.longest) : '—'}</b><small>${tr('самое долгое')}</small></div>`);
   const days = [];
   const today = dayStart(now);
   for (let i = 29; i >= 0; i--) {
@@ -248,8 +261,8 @@ function renderStats() {
   const max = Math.max(3600e3, ...days.map(d => d.d));
   const html = days.map(d => {
     const dt = new Date(d.s);
-    const label = d.s === today ? 'сег' : WEEKDAYS[dt.getDay()];
-    const tip = `${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}: ${d.d ? 'без света ' + fmtDur(d.d) : 'свет был весь день'}`;
+    const label = d.s === today ? tr('сег') : WEEKDAYS[dt.getDay()];
+    const tip = `${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}: ${d.d ? tr('без света ') + fmtDur(d.d) : tr('свет был весь день')}`;
     return `<div class="bar${d.s === today ? ' today' : ''}" title="${tip}"><b>${shortDur(d.d)}</b><i class="${d.d ? '' : 'zero'}" style="height:${Math.max(2, (d.d / max) * 80)}%"></i>` +
       `<small>${label}<br>${dt.getDate()}</small></div>`;
   }).join('');
@@ -266,49 +279,49 @@ function renderLog() {
   const now = Date.now();
   const items = power.log.slice(-60).reverse();
   const li = r => `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
-    `<div class="l-sub">${r.e ? 'света не было' : 'света нет сейчас'}${r.m ? ', вручную' : ''}${r.a ? ', время примерное' : ''}</div></div>` +
-    `<div class="l-val">${fmtDur((r.e ?? now) - r.s)}</div><button class="x" data-del="${esc(r.id || r.s)}" aria-label="Удалить">×</button></li>`;
-  $('#powLog').innerHTML = items.length ? items.slice(0, 5).map(li).join('') : '<li class="empty">Отключений пока не записано</li>';
-  $('#powMore').hidden = items.length <= 5;
-  if (items.length > 5 && $('#powMore').open) $('#powLogAll').innerHTML = items.slice(5).map(li).join('');
+    `<div class="l-sub">${r.e ? tr('света не было') : tr('света нет сейчас')}${r.m ? tr(', вручную') : ''}${r.a ? tr(', время примерное') : ''}</div></div>` +
+    `<div class="l-val">${fmtDur((r.e ?? now) - r.s)}</div><button class="x" data-del="${esc(r.id || r.s)}" aria-label="${tr('Удалить')}">×</button></li>`;
+  setHTML($('#powLog'), items.length ? items.slice(0, 5).map(li).join('') : tr('<li class="empty">Отключений пока не записано</li>'));
+  if ($('#powMore').hidden !== (items.length <= 5)) $('#powMore').hidden = items.length <= 5;
+  if (items.length > 5 && $('#powMore').open) setHTML($('#powLogAll'), items.slice(5).map(li).join(''));
 }
 
 // ---------- напряжение ----------
 function voltLevel(v) {
-  if (v < settings.vMin) return { cls: 'bad', txt: 'Низкое напряжение' };
-  if (v > settings.vMax) return { cls: 'bad', txt: 'Высокое напряжение' };
-  return { cls: 'good', txt: 'В норме' };
+  if (v < settings.vMin) return { cls: 'bad', txt: tr('Низкое напряжение') };
+  if (v > settings.vMax) return { cls: 'bad', txt: tr('Высокое напряжение') };
+  return { cls: 'good', txt: tr('В норме') };
 }
 
 function renderVolts() {
   const vs = power.volts;
   const last = vs[vs.length - 1];
   const box = $('#voltNow');
-  $('#voltSummary').textContent = last ? 'последнее: ' + String(last.v).replace('.', ',') + ' В' : 'записи вручную';
+  $('#voltSummary').textContent = last ? tr('последнее: ') + String(last.v).replace('.', DEC) + tr(' В') : tr('записи вручную');
   if (last) {
     const l = voltLevel(last.v);
-    box.innerHTML = `<div class="volt-big ${l.cls}"><b>${String(last.v).replace('.', ',')} В</b><span>${l.txt}</span></div><div class="l-sub">${esc(fmtDayTime(last.t))}</div>`;
+    box.innerHTML = `<div class="volt-big ${l.cls}"><b>${String(last.v).replace('.', DEC)} ${tr('В')}</b><span>${l.txt}</span></div><div class="l-sub">${esc(fmtDayTime(last.t))}</div>`;
   } else box.innerHTML = '';
   const now = Date.now();
   const week = vs.filter(p => p.t > now - 7 * 864e5);
   const shown = vs.slice(-150);
   if ($('#voltCard').open) {
     lineChart($('#voltChart'), shown, {
-      band: [settings.vMin, settings.vMax], dots: true, step: 26, axis: $('#voltAxis'), empty: 'Запиши первое значение',
-      tip: i => { const p = shown[i]; const l = voltLevel(p.v); return `<b>${String(p.v).replace('.', ',')} В</b><span>${l.txt.toLowerCase()} · ${fmtDayTime(p.t)}</span>`; },
+      band: [settings.vMin, settings.vMax], dots: true, step: 26, axis: $('#voltAxis'), empty: tr('Запиши первое значение'),
+      tip: i => { const p = shown[i]; const l = voltLevel(p.v); return `<b>${String(p.v).replace('.', DEC)} ${tr('В')}</b><span>${l.txt.toLowerCase()} · ${fmtDayTime(p.t)}</span>`; },
     });
   }
   if (week.length) {
     const arr = week.map(p => p.v);
     const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
-    const f = n => String(Math.round(n * 10) / 10).replace('.', ',');
-    $('#voltStats').innerHTML = `<div class="stat"><b>${f(Math.min(...arr))} В</b><small>минимум 7 дн</small></div>` +
-      `<div class="stat"><b>${f(avg)} В</b><small>среднее</small></div>` +
-      `<div class="stat"><b>${f(Math.max(...arr))} В</b><small>максимум</small></div>`;
+    const f = n => String(Math.round(n * 10) / 10).replace('.', DEC);
+    $('#voltStats').innerHTML = `<div class="stat"><b>${f(Math.min(...arr))} ${tr('В')}</b><small>${tr('минимум 7 дн')}</small></div>` +
+      `<div class="stat"><b>${f(avg)} ${tr('В')}</b><small>${tr('среднее')}</small></div>` +
+      `<div class="stat"><b>${f(Math.max(...arr))} ${tr('В')}</b><small>${tr('максимум')}</small></div>`;
   } else $('#voltStats').innerHTML = '';
   $('#voltLog').innerHTML = vs.slice(-50).reverse().map(p => {
     const l = voltLevel(p.v);
-    return `<li><span class="l-sub">${esc(fmtDayTime(p.t))}</span><span class="l-val" style="color:var(--${l.cls})">${String(p.v).replace('.', ',')} В</span><button class="x" data-vdel="${p.t}" aria-label="Удалить">×</button></li>`;
+    return `<li><span class="l-sub">${esc(fmtDayTime(p.t))}</span><span class="l-val" style="color:var(--${l.cls})">${String(p.v).replace('.', DEC)} ${tr('В')}</span><button class="x" data-vdel="${p.t}" aria-label="${tr('Удалить')}">×</button></li>`;
   }).join('');
 }
 
@@ -316,17 +329,17 @@ function addVolt(e) {
   e.preventDefault();
   const inp = $('#voltInput');
   const v = parseFloat(String(inp.value).replace(',', '.'));
-  if (!isFinite(v) || v < 0 || v > 400) { toast('Введи напряжение числом, например 221'); return; }
-  if (v > 0 && v < 50) { toast('Слишком мало для сети 220 В. Проверь, нет ли опечатки.'); return; }
+  if (!isFinite(v) || v < 0 || v > 400) { toast(tr('Введи напряжение числом, например 221')); return; }
+  if (v > 0 && v < 50) { toast(tr('Слишком мало для сети 220 В. Проверь, нет ли опечатки.')); return; }
   power.volts.push({ t: Date.now(), v: Math.round(v * 10) / 10 });
   if (power.volts.length > 1000) power.volts.splice(0, power.volts.length - 1000);
   save('volts', power.volts);
   inp.value = '';
   inp.blur();
   const l = voltLevel(v);
-  if (v === 0) toast('Записал 0 В — похоже, света нет.');
-  else if (l.cls === 'bad') alertUser('⚠️ ' + l.txt + ': ' + v + ' В', 'Норма ' + settings.vMin + '–' + settings.vMax + ' В. Лучше отключить чувствительную технику.', { tag: 'volt', sound: 'down' });
-  else toast('Записал: ' + v + ' В — в норме');
+  if (v === 0) toast(tr('Записал 0 В — похоже, света нет.'));
+  else if (l.cls === 'bad') alertUser('⚠️ ' + l.txt + ': ' + v + tr(' В'), tr('Норма ') + settings.vMin + '–' + settings.vMax + tr(' В. Лучше отключить чувствительную технику.'), { tag: 'volt', sound: 'down' });
+  else toast(tr('Записал: ') + v + tr(' В — в норме'));
   renderVolts();
 }
 
@@ -349,7 +362,7 @@ async function enterMonitor() {
   m.hidden = false;
   try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { /* ignore */ }
   const ok = await requestWake();
-  if (!ok) toast('Не получилось запретить экрану гаснуть. Увеличь время отключения экрана в настройках.', 6000);
+  if (!ok) toast(tr('Не получилось запретить экрану гаснуть. Увеличь время отключения экрана в настройках.'), 6000);
   renderMonitor();
   monTimer = setInterval(renderMonitor, 1000);
   moveTimer = setInterval(moveMonitor, 60e3);
@@ -372,20 +385,20 @@ function moveMonitor() {
 
 function renderMonitor() {
   const now = new Date();
-  $('#monClock').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  setText($('#monClock'), String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
   const open = openOutage();
   const st = $('#monState');
   if (power.mon.state === 'off' && open) {
-    st.className = 'mon-state off';
-    st.textContent = '🕯️ Света нет ' + fmtClock(Date.now() - open.s);
+    setCls(st, 'mon-state off');
+    setText(st, tr('🕯️ Света нет ') + fmtClock(Date.now() - open.s));
   } else if (power.mon.state === 'on') {
-    st.className = 'mon-state on';
-    st.textContent = '💡 Свет есть';
+    setCls(st, 'mon-state on');
+    setText(st, tr('💡 Свет есть'));
   } else {
-    st.className = 'mon-state';
-    st.textContent = '🔌 ' + DEV[device()] + ' не на зарядке';
+    setCls(st, 'mon-state');
+    setText(st, '🔌 ' + DEV[device()] + tr(' не на зарядке'));
   }
-  $('#monNet').textContent = net.online == null ? '' : net.online ? '📶 Интернет есть' + (net.ping != null ? ', ' + net.ping + ' мс' : '') : '📵 Нет интернета';
+  setText($('#monNet'), net.online == null ? '' : net.online ? tr('📶 Интернет есть') + (net.ping != null ? ', ' + net.ping + tr(' мс') : '') : tr('📵 Нет интернета'));
 }
 
 export function init() {
@@ -400,12 +413,12 @@ export function init() {
   });
 
   $('#manOff').addEventListener('click', () => {
-    if (openOutage()) { toast('Отключение уже записывается'); return; }
+    if (openOutage()) { toast(tr('Отключение уже записывается')); return; }
     startOutage(Date.now(), false, true);
     render();
   });
   $('#manOn').addEventListener('click', () => {
-    if (!openOutage()) { toast('Сейчас отключение не записывается'); return; }
+    if (!openOutage()) { toast(tr('Сейчас отключение не записывается')); return; }
     endOutage(Date.now(), false);
     render();
   });
@@ -416,7 +429,7 @@ export function init() {
       power.mon.state = 'idle';
       power.mon.since = Date.now();
       persist();
-      toast('Понял, это не отключение. Поставишь на зарядку — снова начну следить.');
+      toast(tr('Понял, это не отключение. Поставишь на зарядку — снова начну следить.'));
       render();
     } else if (act === 'manOn') {
       endOutage(Date.now(), false);
@@ -460,14 +473,14 @@ export function summary() {
   const st = power.mon.state;
   const open = openOutage();
   const now = Date.now();
-  if (st === 'off' && open) return { cls: 'bad', value: 'Нет света', sub: 'уже ' + fmtClock(now - open.s) };
+  if (st === 'off' && open) return { cls: 'bad', value: tr('Нет света'), sub: tr('уже {0}', fmtClock(now - open.s)) };
   if (st === 'on') {
     const d = device();
-    return { cls: 'good', value: 'Есть', sub: (d === 'pc' ? 'работает от сети' : 'заряжается от сети') + ' · ' + fmtDurShort(now - (power.mon.since || now)) };
+    return { cls: 'good', value: tr('Есть§power'), sub: (d === 'pc' ? tr('работает от сети') : tr('заряжается от сети')) + ' · ' + fmtDurShort(now - (power.mon.since || now)) };
   }
-  if (power.supported === false) return { cls: '', value: '?', sub: 'нет данных о зарядке' };
-  if (power.supported == null) return { cls: '', value: '…', sub: 'проверяю зарядку' };
-  return { cls: 'warn', value: '?', sub: isMobile ? 'поставь телефон на зарядку' : 'подключи зарядку' };
+  if (power.supported === false) return { cls: '', value: '?', sub: tr('нет данных о зарядке') };
+  if (power.supported == null) return { cls: '', value: '…', sub: tr('проверяю зарядку') };
+  return { cls: 'warn', value: '?', sub: isMobile ? tr('поставь телефон на зарядку') : tr('подключи зарядку') };
 }
 
 export function clearLogs() {

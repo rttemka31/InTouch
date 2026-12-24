@@ -4,14 +4,15 @@
 //   запасной: github.com/uapowerguardkit/outage-data-ua (Киев, Киевская обл., Днепр, Одесса).
 import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart } from './util.js';
 import { getGeo } from './ip.js';
+import { tr, DEC, lang, LOCALE } from './i18n.js';
 
 const PRIMARY = 'https://raw.githubusercontent.com/chaichuk/UA-power-outages-monitor/main/artifacts/last-message.json';
 const FALLBACK_URL = id => `https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/${id}.json`;
 const FALLBACK = {
-  kyiv: { file: 'kyiv', name: 'Киев' },
-  'kiivska-oblast': { file: 'kyiv-region', name: 'Киевская область' },
-  'dnipropetrovska-oblast': { file: 'dnipro', name: 'Днепропетровская область' },
-  'odeska-oblast': { file: 'odesa', name: 'Одесская область' },
+  kyiv: { file: 'kyiv', name: tr('Киев') },
+  'kiivska-oblast': { file: 'kyiv-region', name: tr('Киевская область') },
+  'dnipropetrovska-oblast': { file: 'dnipro', name: tr('Днепропетровская область') },
+  'odeska-oblast': { file: 'odesa', name: tr('Одесская область') },
 };
 const REFRESH_MS = 30 * 60e3;
 
@@ -113,7 +114,7 @@ export async function refresh(manual = false) {
   let result = null;
   try {
     const json = await getJson(PRIMARY);
-    official.regions = (json.regions || []).map(r => ({ id: r.cpu, name: r.name_ru || r.name_ua || r.cpu, groups: Object.keys(r.schedule || {}).sort(groupSort) }));
+    official.regions = (json.regions || []).map(r => ({ id: r.cpu, name: r.name_ru || r.name_ua || r.cpu, en: r.name_en || '', groups: Object.keys(r.schedule || {}).sort(groupSort) }));
     save('officialRegions', official.regions);
     if (region && group) {
       const p = fromPrimary(json, region, group);
@@ -138,10 +139,10 @@ export async function refresh(manual = false) {
     save('officialCache', official.cache);
     official.error = '';
     emit('official');
-    if (manual) toast('Официальный график обновлён');
+    if (manual) toast(tr('Официальный график обновлён'));
   } else if (region && group) {
     official.error = official.error || 'nodata';
-    if (manual) toast('Не получилось загрузить график. Покажу последний сохранённый.');
+    if (manual) toast(tr('Не получилось загрузить график. Покажу последний сохранённый.'));
   }
   official.busy = false;
   render();
@@ -176,27 +177,29 @@ export async function detect(manual = false) {
     official.cfg.detected = id || 'none';
     if (id && !official.cfg.region) official.cfg.region = id;
     save('official', official.cfg);
-    if (manual) toast(id ? 'Нашёл регион: ' + regionName(id) : 'Не нашёл регион с официальными графиками. Выбери вручную.');
+    if (manual) toast(id ? tr('Нашёл регион: ') + regionName(id) : tr('Не нашёл регион с официальными графиками. Выбери вручную.'));
   } catch (e) {
     official.cfg.detected = 'error';
     save('official', official.cfg);
-    if (manual) toast('Не получилось определить регион. Выбери вручную.');
+    if (manual) toast(tr('Не получилось определить регион. Выбери вручную.'));
   }
   render();
 }
 
-const regionName = id => (official.regions.find(r => r.id === id) || {}).name || (FALLBACK[id] || {}).name || id;
+// название региона на языке интерфейса (английское приходит вместе с графиком)
+const rName = r => (lang === 'en' && r.en) || r.name;
+const regionName = id => { const r = official.regions.find(x => x.id === id); return (r && rName(r)) || (FALLBACK[id] || {}).name || id; };
 
 // ---------- интерфейс ----------
 function fillSelects() {
   const rs = $('#offRegion'), gs = $('#offGroup');
-  const regs = [...official.regions].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-  const rHtml = '<option value="">— выбери регион —</option>' + regs.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+  const regs = [...official.regions].sort((a, b) => rName(a).localeCompare(rName(b), LOCALE));
+  const rHtml = tr('<option value="">— выбери регион —</option>') + regs.map(r => `<option value="${esc(r.id)}">${esc(rName(r))}</option>`).join('');
   if (rs.dataset.html !== rHtml) { rs.innerHTML = rHtml; rs.dataset.html = rHtml; }
   rs.value = official.cfg.region || '';
   const reg = official.regions.find(r => r.id === official.cfg.region);
   const groups = reg ? reg.groups : [];
-  const gHtml = '<option value="">— очередь —</option>' + groups.map(g => `<option value="${esc(g)}">Очередь ${esc(g)}</option>`).join('');
+  const gHtml = tr('<option value="">— очередь —</option>') + groups.map(g => `<option value="${esc(g)}">${tr('Очередь')} ${esc(g)}</option>`).join('');
   if (gs.dataset.html !== gHtml) { gs.innerHTML = gHtml; gs.dataset.html = gHtml; }
   gs.value = official.cfg.group || '';
   gs.disabled = !groups.length;
@@ -206,7 +209,7 @@ function dayLine(label, d0) {
   const list = officialIntervals().filter(x => x.s < d0 + 864e5 && x.e > d0);
   // день есть в источнике (даже если отключений в нём нет)?
   const known = list.length || ((official.cache && official.cache.days) || []).some(x => Math.abs(x - d0) < 4 * 3600e3);
-  if (!list.length) return `<div><b>${label}:</b> ${known ? 'отключений нет 🎉' : 'график ещё не опубликован'}</div>`;
+  if (!list.length) return `<div><b>${label}:</b> ${known ? tr('отключений нет 🎉') : tr('график ещё не опубликован')}</div>`;
   return `<div><b>${label}:</b> ` + list.map(x => `<span class="${x.p ? 'maybe' : ''}">${fmtTime(x.s)}–${fmtTime(x.e)}${x.p ? '?' : ''}</span>`).join(', ') + '</div>';
 }
 
@@ -217,10 +220,10 @@ export function render() {
   let hint = '';
   if (!region) {
     hint = detected === 'none'
-      ? 'Твой регион не нашёлся среди тех, где есть открытые графики (18 областей Украины). Выбери вручную или добавь график сам ниже.'
-      : detected === 'error' ? 'Не получилось определить регион. Выбери его вручную.' : 'Выбери регион — или нажми «Определить регион».';
+      ? tr('Твой регион не нашёлся среди тех, где есть открытые графики (18 областей Украины). Выбери вручную или добавь график сам ниже.')
+      : detected === 'error' ? tr('Не получилось определить регион. Выбери его вручную.') : tr('Выбери регион — или нажми «Определить регион».');
   } else if (!group) {
-    hint = 'Выбери свою очередь. Её можно узнать по адресу на сайте своего облэнерго, ДТЕК или YASNO.';
+    hint = tr('Выбери свою очередь. Её можно узнать по адресу на сайте своего облэнерго, ДТЕК или YASNO.');
   } else hint = '';
   $('#offHint').textContent = hint;
   $('#offHint').hidden = !hint;
@@ -228,18 +231,18 @@ export function render() {
   const c = official.cache;
   const ready = region && group && c && c.region === region && c.group === group;
   const status = $('#offStatus');
-  if (official.busy) status.textContent = 'загружаю…';
-  else if (ready) status.textContent = 'обновлено ' + fmtTime(c.at);
+  if (official.busy) status.textContent = tr('загружаю…');
+  else if (ready) status.textContent = tr('обновлено ') + fmtTime(c.at);
   else status.textContent = '';
   const box = $('#offToday');
   if (ready) {
     const t0 = dayStart(Date.now());
     box.innerHTML =
-      (c.emergency ? '<div class="off-warn">⚠️ Сейчас экстренные отключения — график может не действовать.</div>' : '') +
-      dayLine('Сегодня', t0) + dayLine('Завтра', dayStart(t0 + 864e5 + 3 * 3600e3)) +
-      (official.error ? '<div class="l-sub">Нет связи с источником — показан последний сохранённый график.</div>' : '') +
-      '<div class="l-sub">Отключения из официального графика уже добавлены в ленту сверху и в напоминания.</div>';
-  } else box.innerHTML = official.busy ? '<div class="l-sub">Загружаю график…</div>' : '';
+      (c.emergency ? tr('<div class="off-warn">⚠️ Сейчас экстренные отключения — график может не действовать.</div>') : '') +
+      dayLine(tr('Сегодня'), t0) + dayLine(tr('Завтра'), dayStart(t0 + 864e5 + 3 * 3600e3)) +
+      (official.error ? tr('<div class="l-sub">Нет связи с источником — показан последний сохранённый график.</div>') : '') +
+      tr('<div class="l-sub">Отключения из официального графика уже добавлены в ленту сверху и в напоминания.</div>');
+  } else box.innerHTML = official.busy ? tr('<div class="l-sub">Загружаю график…</div>') : '';
   $('#offRefresh').disabled = official.busy || !group;
 }
 

@@ -1,4 +1,5 @@
 {
-  "v": "1.8.0",
-  "notes": "Сервер больше не съедает память: он следит за своим расходом памяти, сам перезапускается при превышении лимита и реже опрашивает Windows."
+  "v": "1.9.0",
+  "notes": "Приложение стало заметно легче для компьютера и телефона, особенно игра и раздел «Сеть». Появился английский язык: «Ещё» → «Язык».",
+  "notes_en": "The app is now much lighter on your computer and phone, especially the game and the Network section. English is now available: More → Language."
 }

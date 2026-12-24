@@ -2,7 +2,7 @@
 
 A web app for your phone that keeps an eye on your internet connection and your power supply, reminds you about scheduled blackouts, and lets you play a small "Generator" idle game while the lights are out.
 
-> The app interface is in Russian.
+> The interface is available in Russian and English. On first launch the app picks the language from your browser; you can switch it in **More → Language**.
 
 ## Features
 
@@ -13,9 +13,11 @@ A web app for your phone that keeps an eye on your internet connection and your 
 | ⚡ **Voltage** | Manual readings from a voltage relay or multimeter, chart, warning when the value leaves the normal range |
 | 🗓️ **Schedule** | Official blackout schedules for 18 regions of Ukraine (region is detected automatically, you pick your group), your own schedule, today/tomorrow timeline, reminders, preparation checklist |
 | 🎮 **Game** | "Generator" idle clicker with one currency, energy. Pump fuel, buy generators and light things up one by one: apartment, building, street, district, city. Auto-light option. Progress is saved, and energy keeps accumulating while the game is closed |
-| ⚙️ **More** | Dark/light theme, sound, vibration, notifications, data backup, install to home screen |
+| ⚙️ **More** | Language (Russian or English), dark/light theme, sound, vibration, notifications, data backup, install to home screen |
 
 Swipe left and right to switch sections. The app works offline (except for the connection checks themselves). All data stays on your device.
+
+The app is built to stay light: it only redraws what changed, checks the network less often while it is in the background, and the game animation runs at a low frame rate when nothing is happening.
 
 ## 📸 Screenshots
 

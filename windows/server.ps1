@@ -514,7 +514,6 @@ function Get-Stats {
     rx = [math]::Round($rx)
     tx = [math]::Round($tx)
     adapter = $top
-    adapters = @($all)
     hasWifi = $hasWifi
     wifi = $wifi
     gw = $gw
