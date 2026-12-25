@@ -47,14 +47,16 @@ The app is built to stay light: it only redraws what changed, checks the network
 
 ### Phone
 
-| Home | Network | Schedule | Game |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/phone-home.png" width="200" alt="Home"> | <img src="docs/screenshots/phone-net.png" width="200" alt="Network"> | <img src="docs/screenshots/phone-plan.png" width="200" alt="Schedule"> | <img src="docs/screenshots/phone-game.png" width="200" alt="Game"> |
+| Home | Network | Power | Schedule | Game |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/phone-home.png" width="180" alt="Home"> | <img src="docs/screenshots/phone-net.png" width="180" alt="Network"> | <img src="docs/screenshots/phone-power.png" width="180" alt="Power"> | <img src="docs/screenshots/phone-plan.png" width="180" alt="Schedule"> | <img src="docs/screenshots/phone-game.png" width="180" alt="Game"> |
 
 ## Open it on your phone
 
-1. Open **https://rttemka31.github.io/Test/** in **Google Chrome**.
+1. Open **[rttemka31.github.io/InTouch](https://rttemka31.github.io/InTouch/)** in **Google Chrome**.
 2. Tap the `⋮` menu → **Install app** (or **Add to Home screen**).
+
+> **Installed the app from the old address `rttemka31.github.io/Test/`?** The repository was renamed to InTouch, and GitHub Pages does not redirect the old address, so that copy no longer gets updates. Open the new link above, install the app again and remove the old icon. Your logs, settings and game progress stay, because both addresses are on the same site.
 
 ### Hosting your own copy
 
@@ -73,7 +75,7 @@ On a computer the app can do more than in a phone browser. It shows **live netwo
 
 **Installation:**
 
-1. Open https://rttemka31.github.io/Test/ on your computer → the **Настройки** (Settings) tab → **Скачать установщик** (Download installer), or download `windows/install.bat` straight from the repository.
+1. Open [rttemka31.github.io/InTouch](https://rttemka31.github.io/InTouch/) on your computer → the **Настройки** (Settings) tab → **Скачать установщик** (Download installer), or download `windows/install.bat` straight from the repository.
 2. Run the downloaded file. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**.
 3. An **InTouch** icon appears on the desktop and in the Start menu. It starts a small server at `http://localhost:8787` without any console window and opens the app in its own window.
 

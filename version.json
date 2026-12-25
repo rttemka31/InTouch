@@ -1,6 +1,6 @@
 {
-  "v": "1.10.0",
-  "notes": "Появился украинский язык. Приложение сообщает, когда официальный график отключений изменился или вышел график на завтра. Плавнее переключатели, меню и раскрытие карточек, статус светится, когда свет и интернет есть. Вкладка «Ещё» теперь называется «Настройки».",
-  "notes_uk": "З'явилася українська мова. Застосунок повідомляє, коли офіційний графік відключень змінився або вийшов графік на завтра. Плавніші перемикачі, меню та розгортання карток, статус світиться, коли світло й інтернет є. Вкладка «Ще» тепер називається «Налаштування».",
-  "notes_en": "Ukrainian is now available. The app tells you when the official outage schedule changes or tomorrow's schedule comes out. Smoother switches, menu and expanding cards; the status glows while power and internet are on. The More tab is now called Settings."
+  "v": "1.10.1",
+  "notes": "Сайт переехал на новый адрес: rttemka31.github.io/InTouch. Проверка обновлений на компьютере снова работает. Если приложение на телефоне установлено со старого адреса …/Test, откройте новый и установите заново — данные сохранятся.",
+  "notes_uk": "Сайт переїхав на нову адресу: rttemka31.github.io/InTouch. Перевірка оновлень на комп'ютері знову працює. Якщо застосунок на телефоні встановлено зі старої адреси …/Test, відкрийте нову й установіть знову — дані збережуться.",
+  "notes_en": "The site has moved to a new address: rttemka31.github.io/InTouch. Update checks on the computer work again. If the app on your phone was installed from the old …/Test address, open the new one and install it again; your data stays."
 }

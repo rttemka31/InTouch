@@ -18,9 +18,10 @@ import * as layout from './layout.js';
 import { tr, DEC, lang, setLang, translatePage } from './i18n.js';
 import * as motion from './motion.js';
 
-const VERSION = '1.10.0'; // должна совпадать с version.json
+const VERSION = '1.10.1'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
-const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
+// репозиторий переименован из Test в InTouch — сайт теперь по новому адресу
+const REMOTE_VERSION = 'https://rttemka31.github.io/InTouch/version.json';
 
 // ---------- вкладки ----------
 const TABS = ['home', 'net', 'power', 'plan', 'game', 'more'];

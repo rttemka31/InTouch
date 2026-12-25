@@ -29,7 +29,7 @@ Delete its line from `README.md`, then delete the file here: open it → **⋯**
 
 The screenshots in the repository are made by `tools/screenshots.cjs` on **demo data**: the address 203.0.113.42 is a reserved documentation example, and no real IP addresses or personal data are used.
 
-- Which screens to capture (section, phone or desktop, theme) is set in `tools/screenshots.json`.
+- Which screens to capture (section, phone or desktop, theme, language) is set in `tools/screenshots.json`.
 - To run it on a computer with Node.js: `npm i playwright && npx playwright install chromium`, then `node tools/screenshots.cjs`. A single screenshot: `node tools/screenshots.cjs phone-home`.
 - Or just ask Claude to "update the screenshots".
 
@@ -43,5 +43,6 @@ The screenshots in the repository are made by `tools/screenshots.cjs` on **demo 
 | `desktop-game.png` | Desktop, "Generator" game |
 | `phone-home.png` | Phone, Home |
 | `phone-net.png` | Phone, Network |
+| `phone-power.png` | Phone, Power |
 | `phone-plan.png` | Phone, Schedule |
 | `phone-game.png` | Phone, game |

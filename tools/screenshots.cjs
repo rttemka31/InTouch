@@ -2,6 +2,8 @@
 // Запуск: node tools/screenshots.cjs            — все скриншоты из tools/screenshots.json
 //         node tools/screenshots.cjs phone-home — только один (по имени файла без .png)
 // Нужен Node.js и пакет playwright (npm i playwright && npx playwright install chromium).
+// время как в Украине — и в браузере, и в демо-графике (иначе после полуночи даты разъедутся)
+process.env.TZ = 'Europe/Kyiv';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -71,6 +73,7 @@ function seed(opts) {
   const now = Date.now(), H = 3600e3, D = 864e5;
   const set = (k, v) => localStorage.setItem('sv.' + k, JSON.stringify(v));
   set('welcomed', true);
+  set('lang', opts.lang || 'ru');
   set('settings', { theme: opts.theme || 'dark', sound: false, vibro: false, notif: false, netInterval: 10, vMin: 190, vMax: 250, remindMin: 30, autoSpeed: 0, slowAlert: true, checkAuto: true, hideIp: false });
   set('netSamples', Array.from({ length: 300 }, (_, i) => ({ t: now - (300 - i) * 10e3, v: i === 212 ? null : Math.round(26 + 8 * Math.sin(i / 11) + ((i * 7919) % 9)) })));
   const hourly = {};
@@ -100,22 +103,31 @@ function seed(opts) {
 
 // упрощённый официальный график в формате источника (Киев, очередь 1.1)
 function scheduleJson() {
-  const d = new Date();
-  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const slots = {};
-  for (let m = 0; m < 1440; m += 30) {
-    const h = Math.floor(m / 60);
-    slots[`${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`] = (h >= 8 && h < 12) || (h >= 18 && h < 22) ? 2 : 1;
-  }
-  return { date_today: date, regions: [{ cpu: 'kyiv', name_ru: 'Киев', schedule: { '1.1': { [date]: slots }, '1.2': { [date]: slots } }, emergency: false }] };
+  const day = add => {
+    const d = new Date(Date.now() + add * 864e5);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const slots = off => {
+    const s = {};
+    for (let m = 0; m < 1440; m += 30) {
+      const h = Math.floor(m / 60);
+      s[`${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`] = off(h) ? 2 : 1;
+    }
+    return s;
+  };
+  const days = {
+    [day(0)]: slots(h => (h >= 8 && h < 12) || (h >= 18 && h < 22)),
+    [day(1)]: slots(h => (h >= 4 && h < 8) || (h >= 14 && h < 18)),
+  };
+  return { date_today: day(0), regions: [{ cpu: 'kyiv', name_ru: 'Киев', name_ua: 'Київ', name_en: 'Kyiv', schedule: { '1.1': days, '1.2': days }, emergency: false }] };
 }
 
 async function shoot(browser, shot) {
   const phone = shot.device === 'phone';
   const ctx = await browser.newContext(phone
-    ? { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: shot.theme || 'dark' }
-    : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: shot.theme || 'dark' });
-  await ctx.addInitScript(seed, { theme: shot.theme, open: shot.open });
+    ? { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: shot.theme || 'dark', locale: 'ru-RU', timezoneId: 'Europe/Kyiv' }
+    : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: shot.theme || 'dark', locale: 'ru-RU', timezoneId: 'Europe/Kyiv' });
+  await ctx.addInitScript(seed, { theme: shot.theme, open: shot.open, lang: shot.lang });
   await ctx.addInitScript(isPhone => {
     navigator.getBattery = () => Promise.resolve({ charging: true, level: isPhone ? 0.84 : 1, dischargingTime: Infinity, addEventListener() {} });
   }, phone);

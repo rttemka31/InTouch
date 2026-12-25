@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { $Host.UI.RawUI.WindowTitle = 'Установка: InTouch' } catch {}
 
-$RepoZip = 'https://github.com/rttemka31/Test/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
+$RepoZip = 'https://github.com/rttemka31/InTouch/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
 $Dest = Join-Path $env:LOCALAPPDATA 'SvetISet'
 $App = Join-Path $Dest 'app'
 

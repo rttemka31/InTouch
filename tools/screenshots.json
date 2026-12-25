@@ -1,5 +1,5 @@
 {
-  "_comment": "Список скриншотов для README. file — имя файла в docs/screenshots, device — desktop или phone, tab — раздел (home, net, power, plan, game, more), theme — dark или light, open — какие свёрнутые карточки раскрыть.",
+  "_comment": "Список скриншотов для README. file — имя файла в docs/screenshots, device — desktop или phone, tab — раздел (home, net, power, plan, game, more), theme — dark или light, lang — ru, uk или en (по умолчанию ru), open — какие свёрнутые карточки раскрыть.",
   "shots": [
     { "file": "desktop-home.png", "device": "desktop", "tab": "home" },
     { "file": "desktop-net.png", "device": "desktop", "tab": "net", "open": ["lanCard"] },
@@ -9,6 +9,7 @@
     { "file": "desktop-home-light.png", "device": "desktop", "tab": "home", "theme": "light" },
     { "file": "phone-home.png", "device": "phone", "tab": "home" },
     { "file": "phone-net.png", "device": "phone", "tab": "net" },
+    { "file": "phone-power.png", "device": "phone", "tab": "power" },
     { "file": "phone-plan.png", "device": "phone", "tab": "plan" },
     { "file": "phone-game.png", "device": "phone", "tab": "game" }
   ]

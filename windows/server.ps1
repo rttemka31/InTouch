@@ -20,7 +20,7 @@ try { $Host.UI.RawUI.WindowTitle = 'InTouch — сервер' } catch {}
 
 $AppDir = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $AppRoot = $AppDir.TrimEnd('\') + '\'
-$RepoZip = 'https://github.com/rttemka31/Test/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
+$RepoZip = 'https://github.com/rttemka31/InTouch/archive/refs/heads/ccr-488f9c57-o3ple6.zip'
 $PreferredPort = 8787
 $IdleLimitSec = 120
 $AppName = 'InTouch'
