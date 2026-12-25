@@ -49,7 +49,25 @@ function set(id, value, sub, cls = '') {
     if (cls) el.classList.add(cls);
     el._cls = cls;
   }
-  setHTML($('#t-' + id + '-v'), value);
+  const v = $('#t-' + id + '-v');
+  if (v && v._h !== value) {
+    setHTML(v, value);
+    // длинное значение (бывает в переводах) чуть уменьшаем, чтобы не обрезалось.
+    // Короткие не измеряем вовсе, а если длина текста не изменилась (22,8 → 23,1) — оставляем как было:
+    // лишний пересчёт страницы не нужен
+    const len = value.replace(/<[^>]+>/g, '').length;
+    if (len !== v._len) {
+      v.classList.remove('fit', 'fit2');
+      v._len = len;
+      if (len > 6) {
+        if (!v.clientWidth) { v._h = null; v._len = -1; } // плитка скрыта — измерим, когда покажется
+        else if (v.scrollWidth > v.clientWidth + 1) {
+          v.classList.add('fit');
+          if (v.scrollWidth > v.clientWidth + 1) v.classList.add('fit2');
+        }
+      }
+    }
+  }
   setText($('#t-' + id + '-s'), sub || ' ');
 }
 

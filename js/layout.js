@@ -3,6 +3,7 @@
 // На телефоне — одна колонка в исходном порядке.
 // Здесь же сворачиваемые карточки: второстепенное спрятано, чтобы не было тесно.
 import { $, $$, load, save, emit } from './util.js';
+import { opening } from './motion.js';
 
 const LAYOUT = {
   net: {
@@ -81,7 +82,7 @@ function initFolds() {
       card.classList.toggle('closed', closed);
       folds[id] = closed;
       save('folds', folds);
-      if (!closed) emit('open', id);
+      if (!closed) { opening(card); emit('open', id); }
     };
     head.addEventListener('click', e => { if (!e.target.closest('button, select, input, a')) toggle(); });
     head.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); toggle(); } });

@@ -11,12 +11,16 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/app.css">
 <script>
-  // английский интерфейс: прячем страницу на долю секунды, пока не подставится перевод
+  // украинский или английский интерфейс: прячем страницу на долю секунды, пока не подставится перевод
   try {
-    var l = JSON.parse(localStorage.getItem('sv.lang') || 'null'), old = false;
+    var l = JSON.parse(localStorage.getItem('sv.lang') || 'null'), old = false, hit = '';
     for (var i = 0; i < localStorage.length; i++) if (localStorage.key(i).indexOf('sv.') === 0) old = true;
-    var en = l ? l === 'en' : !old && !(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'ru']).some(function (x) { return /^(ru|uk|be|kk)\b/i.test(x); });
-    if (en) {
+    if (!l) {
+      var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'ru'];
+      for (var j = 0; j < ls.length && !hit; j++) if (/^(uk|ru|be|kk)\b/i.test(ls[j])) hit = ls[j];
+      l = old ? 'ru' : /^uk/i.test(hit) ? 'uk' : hit ? 'ru' : 'en';
+    }
+    if (l !== 'ru') {
       document.documentElement.classList.add('i18n-wait');
       setTimeout(function () { document.documentElement.className = document.documentElement.className.replace('i18n-wait', ''); }, 2500);
     }
@@ -253,6 +257,7 @@
         <button class="btn ghost small" id="offDetect">📍 Определить регион</button>
         <button class="btn ghost small" id="offRefresh">🔄 Обновить</button>
       </div>
+      <label class="switch" id="offNotifyRow" hidden><input type="checkbox" id="offNotify" checked><span>Сообщать, если график изменится</span></label>
     </div>
 
     <div class="card" id="schedCard">
@@ -350,7 +355,7 @@
     </div>
   </section>
 
-  <!-- ================= ЕЩЁ ================= -->
+  <!-- ================= НАСТРОЙКИ ================= -->
   <section class="tab" id="tab-more" aria-label="Настройки">
     <div class="card" id="installCard" hidden>
       <div class="card-h"><h2 data-desk="📲 Установить как программу">📲 Установить на телефон</h2></div>
@@ -378,6 +383,7 @@
       <div class="card-h"><h2>🌐 Язык · Language</h2></div>
       <div class="seg" id="langSeg">
         <button data-lang="ru">Русский</button>
+        <button data-lang="uk">Українська</button>
         <button data-lang="en">English</button>
       </div>
     </div>
@@ -448,7 +454,7 @@
   <button data-tab="power"><span>💡</span>Свет</button>
   <button data-tab="plan"><span>🗓️</span>График</button>
   <button data-tab="game"><span>🎮</span>Игра</button>
-  <button data-tab="more"><span>⚙️</span>Ещё</button>
+  <button data-tab="more"><span>⚙️</span>Настройки</button>
 </nav>
 
 <div class="monitor" id="monitor" hidden>

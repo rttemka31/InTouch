@@ -2,7 +2,7 @@
 
 A web app for your phone that keeps an eye on your internet connection and your power supply, reminds you about scheduled blackouts, and lets you play a small "Generator" idle game while the lights are out.
 
-> The interface is available in Russian and English. On first launch the app picks the language from your browser; you can switch it in **More → Language**.
+> The interface is available in Ukrainian, Russian and English. On first launch the app picks the language from your browser; you can switch it in **Settings → Language**.
 
 ## Features
 
@@ -11,9 +11,9 @@ A web app for your phone that keeps an eye on your internet connection and your 
 | 📶 **Network** | Online/offline status, ping, jitter and packet loss, "Where is the problem" diagnostics (router / ISP / DNS / individual services), internet quality by hour of day, speed test with optional automatic runs on Wi-Fi, outage log |
 | 💡 **Power** | Detects blackouts through the phone's charging state, "how long without power" timer, outage log, 30-day bar chart, "when does the power go out" heatmap, monitor mode |
 | ⚡ **Voltage** | Manual readings from a voltage relay or multimeter, chart, warning when the value leaves the normal range |
-| 🗓️ **Schedule** | Official blackout schedules for 18 regions of Ukraine (region is detected automatically, you pick your group), your own schedule, today/tomorrow timeline, reminders, preparation checklist |
+| 🗓️ **Schedule** | Official blackout schedules for 18 regions of Ukraine (region is detected automatically, you pick your group), your own schedule, today/tomorrow timeline, reminders, an alert when the official schedule changes or tomorrow's schedule is published, preparation checklist |
 | 🎮 **Game** | "Generator" idle clicker with one currency, energy. Pump fuel, buy generators and light things up one by one: apartment, building, street, district, city. Auto-light option. Progress is saved, and energy keeps accumulating while the game is closed |
-| ⚙️ **More** | Language (Russian or English), dark/light theme, sound, vibration, notifications, data backup, install to home screen |
+| ⚙️ **Settings** | Language (Ukrainian, Russian or English), dark/light theme, sound, vibration, notifications, data backup, install to home screen |
 
 Swipe left and right to switch sections. The app works offline (except for the connection checks themselves). All data stays on your device.
 
@@ -73,7 +73,7 @@ On a computer the app can do more than in a phone browser. It shows **live netwo
 
 **Installation:**
 
-1. Open https://rttemka31.github.io/Test/ on your computer → the **Ещё** (More) tab → **Скачать установщик** (Download installer), or download `windows/install.bat` straight from the repository.
+1. Open https://rttemka31.github.io/Test/ on your computer → the **Настройки** (Settings) tab → **Скачать установщик** (Download installer), or download `windows/install.bat` straight from the repository.
 2. Run the downloaded file. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**.
 3. An **InTouch** icon appears on the desktop and in the Start menu. It starts a small server at `http://localhost:8787` without any console window and opens the app in its own window.
 

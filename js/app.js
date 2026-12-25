@@ -16,8 +16,9 @@ import * as official from './official.js';
 import * as ip from './ip.js';
 import * as layout from './layout.js';
 import { tr, DEC, lang, setLang, translatePage } from './i18n.js';
+import * as motion from './motion.js';
 
-const VERSION = '1.9.0'; // должна совпадать с version.json
+const VERSION = '1.10.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 const REMOTE_VERSION = 'https://rttemka31.github.io/Test/version.json';
 
@@ -99,7 +100,7 @@ async function checkUpdate(force = false) {
     if (!info.v || !newer(info.v, VERSION)) return 'same';
     if (!force && info.v === updateDismissed) return 'new';
     $('#updTitle').textContent = tr('🎉 Вышло обновление ') + info.v;
-    $('#updNotes').textContent = (lang === 'en' && info.notes_en) || info.notes || '';
+    $('#updNotes').textContent = info['notes_' + lang] || info.notes || '';
     $('#updateBar').hidden = false;
     $('#updateBar').dataset.v = info.v;
     return 'new';
@@ -200,8 +201,11 @@ function bindSettings() {
     if (!t) return;
     settings.theme = t;
     saveSettings();
-    applyTheme();
-    emit('tab', document.querySelector('.tab.active').id.slice(4));
+    // плавный переход между светлой и тёмной темой; графики перерисовываем сразу в новых цветах
+    motion.smoothly(() => {
+      applyTheme();
+      emit('tab', document.querySelector('.tab.active').id.slice(4));
+    });
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
@@ -301,7 +305,12 @@ function start() {
   translatePage();
   document.documentElement.classList.toggle('i18n-wait', false);
   applyTheme();
-  $$('.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
+  motion.init();
+  // на телефоне раздел въезжает с той стороны, где он стоит в меню
+  $$('.tabs button').forEach(b => b.addEventListener('click', () => {
+    const d = TABS.indexOf(b.dataset.tab) - TABS.indexOf(current);
+    go(b.dataset.tab, document.documentElement.classList.contains('desktop') ? 0 : Math.sign(d));
+  }));
   $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
   bindSettings();

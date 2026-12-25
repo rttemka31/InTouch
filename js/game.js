@@ -523,12 +523,14 @@ let frameQueued = false;
 function frame(t) {
   frameQueued = false;
   if (!visible) return;
+  const busy = fxBursts.length || performance.now() - lastTapAt < 1500;
+  // на экранах 90–144 Гц больше 60 кадров не рисуем: глаз разницы не заметит, а батарея — да
+  if (busy && scene.lastFrame && t - scene.lastFrame < 15) { frameQueued = true; requestAnimationFrame(frame); return; }
   const dt = scene.lastFrame ? Math.min(250, t - scene.lastFrame) : 40;
   scene.lastFrame = t;
   drawScene(t, dt / 40);
-  // кадр готов — следующий через паузу, а не на каждом обновлении экрана
-  const busy = fxBursts.length || performance.now() - lastTapAt < 1500;
-  setTimeout(queueFrame, busy ? 33 : 83);
+  // пока игрок жмёт и летят искры — плавные 60 кадров; в покое хватает 20 (дым и огоньки двигаются медленно)
+  if (busy) { frameQueued = true; requestAnimationFrame(frame); } else setTimeout(queueFrame, 50);
 }
 function queueFrame() {
   if (frameQueued || !visible) return;

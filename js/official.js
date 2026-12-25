@@ -2,7 +2,7 @@
 // Источники — открытые копии графиков облэнерго, ДТЕК и YASNO, которые обновляются каждые ~5 минут:
 //   основной: github.com/chaichuk/UA-power-outages-monitor (18 регионов, шаг 30 минут),
 //   запасной: github.com/uapowerguardkit/outage-data-ua (Киев, Киевская обл., Днепр, Одесса).
-import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart } from './util.js';
+import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart, alertUser } from './util.js';
 import { getGeo } from './ip.js';
 import { tr, DEC, lang, LOCALE } from './i18n.js';
 
@@ -14,10 +14,13 @@ const FALLBACK = {
   'dnipropetrovska-oblast': { file: 'dnipro', name: tr('Днепропетровская область') },
   'odeska-oblast': { file: 'odesa', name: tr('Одесская область') },
 };
-const REFRESH_MS = 30 * 60e3;
+// источники обновляются каждые ~5 минут; проверяем каждые 10 минут, в свёрнутом окне — каждые 20
+const REFRESH_MS = 10 * 60e3;
+const REFRESH_HIDDEN_MS = 20 * 60e3;
+const DAY = 864e5;
 
 export const official = {
-  cfg: load('official', { region: '', group: '', detected: '' }),
+  cfg: load('official', { region: '', group: '', detected: '', notify: true }),
   cache: load('officialCache', null), // {at, region, group, intervals, updated, emergency, src}
   regions: load('officialRegions', []), // [{id, name, groups}]
   busy: false,
@@ -98,6 +101,41 @@ function fromFallback(json, group) {
   return { intervals: merge(out), emergency: false, days, groups, updated: json.fact && json.fact.update };
 }
 
+// ---------- что изменилось в графике ----------
+// отключения дня d0, которые ещё не закончились к моменту from
+function daySlots(intervals, d0, from) {
+  return intervals.filter(x => x.e > Math.max(d0, from) && x.s < d0 + DAY)
+    .map(x => ({ s: Math.max(x.s, d0), e: Math.min(x.e, d0 + DAY), p: x.p }));
+}
+const slotsKey = list => list.map(x => x.s + '-' + x.e + (x.p ? '?' : '')).join(',');
+const slotsText = list => list.length ? list.map(x => fmtTime(x.s) + '–' + fmtTime(x.e) + (x.p ? '?' : '')).join(', ') : tr('отключений нет');
+const knownDay = (c, d0) => ((c && c.days) || []).some(x => Math.abs(x - d0) < 4 * 3600e3);
+
+// Сравниваем сегодня и завтра: изменились ли отключения и появился ли новый день.
+function findChanges(old, fresh, now) {
+  const out = [];
+  const t0 = dayStart(now);
+  [[t0, tr('Сегодня')], [dayStart(t0 + DAY + 3 * 3600e3), tr('Завтра')]].forEach(([d0, label]) => {
+    if (!knownDay(fresh, d0)) return; // этот день ещё не опубликован
+    const was = knownDay(old, d0);
+    // день появился, но мы давно не заглядывали — это уже не новость
+    if (!was && now - old.at > 12 * 3600e3) return;
+    // на сегодня сравниваем только то, что ещё впереди
+    const from = d0 === t0 ? now : d0;
+    const b = daySlots(fresh.intervals || [], d0, from);
+    if (was && slotsKey(daySlots(old.intervals || [], d0, from)) === slotsKey(b)) return;
+    out.push({ d0, label, was, text: slotsText(b) });
+  });
+  return out;
+}
+
+function announce(changes) {
+  const changed = changes.some(x => x.was);
+  const title = changed ? tr('🗓️ График отключений изменился')
+    : changes.length === 1 && changes[0].label === tr('Завтра') ? tr('🗓️ Опубликован график на завтра') : tr('🗓️ Опубликован новый график');
+  alertUser(title, changes.map(x => x.label + ': ' + x.text).join(' · '), { tag: 'sched-change', sound: 'info', vib: [200, 100, 200, 100, 200] });
+}
+
 async function getJson(url) {
   const r = await fetch(url + '?_=' + Math.floor(Date.now() / 60e3), { cache: 'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -114,7 +152,7 @@ export async function refresh(manual = false) {
   let result = null;
   try {
     const json = await getJson(PRIMARY);
-    official.regions = (json.regions || []).map(r => ({ id: r.cpu, name: r.name_ru || r.name_ua || r.cpu, en: r.name_en || '', groups: Object.keys(r.schedule || {}).sort(groupSort) }));
+    official.regions = (json.regions || []).map(r => ({ id: r.cpu, name: r.name_ru || r.name_ua || r.cpu, en: r.name_en || '', uk: r.name_ua || '', groups: Object.keys(r.schedule || {}).sort(groupSort) }));
     save('officialRegions', official.regions);
     if (region && group) {
       const p = fromPrimary(json, region, group);
@@ -134,12 +172,25 @@ export async function refresh(manual = false) {
     } catch (e) { /* запасной источник тоже недоступен */ }
   }
   if (!official.regions.length) official.regions = Object.entries(FALLBACK).map(([id, v]) => ({ id, name: v.name, groups: [] }));
+  let announced = false;
   if (result) {
+    const old = official.cache;
     official.cache = { at: Date.now(), region, group, ...result };
+    // тот же регион, очередь и источник — можно сравнить со старым графиком
+    if (old && old.region === region && old.group === group && old.src === result.src && old.intervals) {
+      const changes = findChanges(old, official.cache, Date.now());
+      // недавние отметки сохраняем, новые добавляем
+      const prev = recentChange(old);
+      const days = prev ? prev.days.filter(x => !changes.some(c => Math.abs(c.d0 - x.d0) < 4 * 3600e3)) : [];
+      if (changes.length) {
+        official.cache.changed = { at: Date.now(), days: [...days, ...changes.map(x => ({ d0: x.d0, was: x.was }))] };
+        if (official.cfg.notify !== false) { announce(changes); announced = true; }
+      } else if (prev) official.cache.changed = prev;
+    }
     save('officialCache', official.cache);
     official.error = '';
     emit('official');
-    if (manual) toast(tr('Официальный график обновлён'));
+    if (manual && !announced) toast(tr('Официальный график обновлён'));
   } else if (region && group) {
     official.error = official.error || 'nodata';
     if (manual) toast(tr('Не получилось загрузить график. Покажу последний сохранённый.'));
@@ -186,8 +237,8 @@ export async function detect(manual = false) {
   render();
 }
 
-// название региона на языке интерфейса (английское приходит вместе с графиком)
-const rName = r => (lang === 'en' && r.en) || r.name;
+// название региона на языке интерфейса (украинское и английское приходят вместе с графиком)
+const rName = r => r[lang] || r.name;
 const regionName = id => { const r = official.regions.find(x => x.id === id); return (r && rName(r)) || (FALLBACK[id] || {}).name || id; };
 
 // ---------- интерфейс ----------
@@ -205,8 +256,17 @@ function fillSelects() {
   gs.disabled = !groups.length;
 }
 
+// отметка о недавнем изменении держится 6 часов
+function recentChange(c = official.cache) {
+  const ch = c && c.changed;
+  return ch && Array.isArray(ch.days) && Date.now() - ch.at < 6 * 3600e3 ? ch : null;
+}
+
 function dayLine(label, d0) {
   const list = officialIntervals().filter(x => x.s < d0 + 864e5 && x.e > d0);
+  const ch = recentChange();
+  const mark = ch && ch.days.find(x => Math.abs(x.d0 - d0) < 4 * 3600e3);
+  if (mark) label += ` <i class="off-new">${mark.was ? tr('изменён') : tr('новый')}</i>`;
   // день есть в источнике (даже если отключений в нём нет)?
   const known = list.length || ((official.cache && official.cache.days) || []).some(x => Math.abs(x - d0) < 4 * 3600e3);
   if (!list.length) return `<div><b>${label}:</b> ${known ? tr('отключений нет 🎉') : tr('график ещё не опубликован')}</div>`;
@@ -234,6 +294,9 @@ export function render() {
   if (official.busy) status.textContent = tr('загружаю…');
   else if (ready) status.textContent = tr('обновлено ') + fmtTime(c.at);
   else status.textContent = '';
+  const ch = ready && recentChange();
+  status.classList.toggle('warn', !!ch && !official.busy);
+  if (ch && !official.busy) status.textContent = ch.days.some(x => x.was) ? tr('изменён в {0}', fmtTime(ch.at)) : tr('новый в {0}', fmtTime(ch.at));
   const box = $('#offToday');
   if (ready) {
     const t0 = dayStart(Date.now());
@@ -244,6 +307,8 @@ export function render() {
       tr('<div class="l-sub">Отключения из официального графика уже добавлены в ленту сверху и в напоминания.</div>');
   } else box.innerHTML = official.busy ? tr('<div class="l-sub">Загружаю график…</div>') : '';
   $('#offRefresh').disabled = official.busy || !group;
+  $('#offNotifyRow').hidden = !group;
+  $('#offNotify').checked = official.cfg.notify !== false;
 }
 
 export function init() {
@@ -260,6 +325,10 @@ export function init() {
     render();
     if (official.cfg.group) refresh(true); else emit('official');
   });
+  $('#offNotify').addEventListener('change', e => {
+    official.cfg.notify = e.target.checked;
+    save('official', official.cfg);
+  });
   $('#offDetect').addEventListener('click', () => detect(true));
   $('#offRefresh').addEventListener('click', () => refresh(true));
   on('tab', t => {
@@ -269,11 +338,13 @@ export function init() {
     if (!official.cfg.region && !official.cfg.detected) detect(false);
     if (!official.regions.length || Date.now() - ((official.cache && official.cache.at) || 0) > REFRESH_MS) refresh(false);
   });
+  // проверяем свежий график и в свёрнутом окне — чтобы вовремя сообщить об изменениях
   const tick = () => {
-    if (document.hidden || !official.cfg.group) return;
-    if (Date.now() - ((official.cache && official.cache.at) || 0) > REFRESH_MS) refresh(false);
+    if (!official.cfg.group || !navigator.onLine) return;
+    const age = Date.now() - ((official.cache && official.cache.at) || 0);
+    if (age > (document.hidden ? REFRESH_HIDDEN_MS : REFRESH_MS) - 30e3) refresh(false);
   };
   document.addEventListener('visibilitychange', tick);
-  setInterval(tick, 5 * 60e3);
+  setInterval(tick, 2.5 * 60e3);
   setTimeout(tick, 3000);
 }

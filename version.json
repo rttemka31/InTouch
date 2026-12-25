@@ -1,5 +1,6 @@
 {
-  "v": "1.9.0",
-  "notes": "Приложение стало заметно легче для компьютера и телефона, особенно игра и раздел «Сеть». Появился английский язык: «Ещё» → «Язык».",
-  "notes_en": "The app is now much lighter on your computer and phone, especially the game and the Network section. English is now available: More → Language."
+  "v": "1.10.0",
+  "notes": "Появился украинский язык. Приложение сообщает, когда официальный график отключений изменился или вышел график на завтра. Плавнее переключатели, меню и раскрытие карточек, статус светится, когда свет и интернет есть. Вкладка «Ещё» теперь называется «Настройки».",
+  "notes_uk": "З'явилася українська мова. Застосунок повідомляє, коли офіційний графік відключень змінився або вийшов графік на завтра. Плавніші перемикачі, меню та розгортання карток, статус світиться, коли світло й інтернет є. Вкладка «Ще» тепер називається «Налаштування».",
+  "notes_en": "Ukrainian is now available. The app tells you when the official outage schedule changes or tomorrow's schedule comes out. Smoother switches, menu and expanding cards; the status glows while power and internet are on. The More tab is now called Settings."
 }
