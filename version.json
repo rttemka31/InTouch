@@ -1,6 +1,6 @@
 {
-  "v": "1.10.1",
-  "notes": "Сайт переехал на новый адрес: rttemka31.github.io/InTouch. Проверка обновлений на компьютере снова работает. Если приложение на телефоне установлено со старого адреса …/Test, откройте новый и установите заново — данные сохранятся.",
-  "notes_uk": "Сайт переїхав на нову адресу: rttemka31.github.io/InTouch. Перевірка оновлень на комп'ютері знову працює. Якщо застосунок на телефоні встановлено зі старої адреси …/Test, відкрийте нову й установіть знову — дані збережуться.",
-  "notes_en": "The site has moved to a new address: rttemka31.github.io/InTouch. Update checks on the computer work again. If the app on your phone was installed from the old …/Test address, open the new one and install it again; your data stays."
+  "v": "1.10.2",
+  "notes": "Исправлено больше 30 ошибок. Тест скорости больше не зависает, напряжение можно вводить с запятой, загрузка резервной копии не создаёт выдуманных отключений, отключения внахлёст в графике считаются правильно. «Определить регион» выбирает найденный регион, Esc закрывает режим монитора. Подписи в «Где поломка» и IP-адрес больше не обрезаются, а испорченные данные не мешают приложению запуститься.",
+  "notes_uk": "Виправлено понад 30 помилок. Тест швидкості більше не зависає, напругу можна вводити з комою, завантаження резервної копії не створює вигаданих відключень, відключення, що накладаються, у графіку рахуються правильно. «Визначити регіон» вибирає знайдений регіон, Esc закриває режим монітора. Підписи в «Де поломка» та IP-адреса більше не обрізаються, а зіпсовані дані не заважають застосунку запуститися.",
+  "notes_en": "Over 30 bugs fixed. The speed test no longer hangs, voltage can be typed with a comma, restoring a backup no longer invents outages, and overlapping outages in the schedule are counted correctly. Detect region now selects the region it finds, and Esc closes monitor mode. Labels in Where's the problem and the IP address are no longer cut off, and damaged data no longer stops the app from starting."
 }

@@ -14,13 +14,15 @@ const SPEED_DOWN = 'https://speed.cloudflare.com/__down?bytes=';
 const SPEED_UP = 'https://speed.cloudflare.com/__up';
 const MAX_SAMPLES = 360; // примерно час при проверке раз в 10 с
 
+const fin = x => typeof x === 'number' && isFinite(x);
 export const net = {
   online: null, // true / false / null — ещё не знаем
   since: Date.now(),
   ping: null,
-  samples: load('netSamples', []), // {t, v}
-  log: load('netLog', []), // {s, e, a}
-  speeds: load('netSpeeds', []), // {t, d, u, p}
+  // испорченные записи (например, из подправленной копии) отбрасываем, чтобы не сломать графики
+  samples: load('netSamples', []).filter(p => p && fin(p.t)), // {t, v}
+  log: load('netLog', []).filter(r => r && fin(r.s)), // {s, e, a}
+  speeds: load('netSpeeds', []).filter(x => x && fin(x.t) && fin(x.d)), // {t, d, u, p}
   probes: [], // первая попытка каждой проверки: {t, ok} — для потерь
   hourly: load('netHourly', {}), // 'ГГГГ-ММ-ДД-ЧЧ' -> {n, sum, fail} — статистика по часам
 };
@@ -213,20 +215,28 @@ async function speedTest(auto = false) {
 
 async function measureDown(onProgress) {
   const ctrl = new AbortController();
-  const res = await fetch(SPEED_DOWN + 15e6 + '&_=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
-  if (!res.ok || !res.body) throw new Error('bad response');
-  const reader = res.body.getReader();
-  const t0 = performance.now();
+  // сервер может молчать или «зависнуть» посреди передачи — дольше 10 секунд не ждём
+  const tm = setTimeout(() => ctrl.abort(), 10000);
+  let t0 = performance.now();
   let bytes = 0;
-  let lastUi = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.length;
-    const dt = performance.now() - t0;
-    if (dt - lastUi > 200) { onProgress((bytes * 8) / dt / 1000); lastUi = dt; }
-    if (dt > 7000) { ctrl.abort(); break; }
-  }
+  try {
+    const res = await fetch(SPEED_DOWN + 15e6 + '&_=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok || !res.body) throw new Error('bad response');
+    const reader = res.body.getReader();
+    t0 = performance.now();
+    let lastUi = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      const dt = performance.now() - t0;
+      if (dt - lastUi > 200) { onProgress((bytes * 8) / dt / 1000); lastUi = dt; }
+      if (dt > 7000) { ctrl.abort(); break; }
+    }
+  } catch (e) {
+    // оборвалось на середине — посчитаем по тому, что успело скачаться
+    if (bytes < 1e5) throw e;
+  } finally { clearTimeout(tm); }
   const dt = performance.now() - t0;
   if (bytes < 1e5) throw new Error('too little');
   return (bytes * 8) / dt / 1000;

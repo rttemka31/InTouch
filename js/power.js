@@ -12,9 +12,9 @@ export const power = {
   charging: null,
   level: null,
   battery: null,
-  log: load('powerLog', []), // {id, s, e, a: примерно, m: вручную}
+  log: load('powerLog', []).filter(r => r && typeof r.s === 'number' && isFinite(r.s)), // {id, s, e, a: примерно, m: вручную}
   mon: load('powerMon', { state: null, since: Date.now() }), // state: on | off | idle
-  volts: load('volts', []), // {t, v}
+  volts: load('volts', []).filter(p => p && isFinite(p.t) && isFinite(p.v)), // {t, v}
 };
 
 let lastTick = Date.now();
@@ -118,8 +118,13 @@ let upsLowAlerted = false;
 function handleUps(u) {
   const card = $('#upsCard');
   if (!u) {
+    if (power.upsMode) {
+      power.upsMode = false;
+      const b = power.battery;
+      if (b) { power.charging = b.charging; power.level = b.level; applyCharging(b.charging, lastTick); }
+    }
     power.ups = null;
-    card.hidden = true;
+    if (!card.hidden) card.hidden = true;
     return;
   }
   const prev = power.ups;
@@ -337,9 +342,10 @@ function addVolt(e) {
   inp.value = '';
   inp.blur();
   const l = voltLevel(v);
+  const vs = String(Math.round(v * 10) / 10).replace('.', DEC);
   if (v === 0) toast(tr('Записал 0 В — похоже, света нет.'));
-  else if (l.cls === 'bad') alertUser('⚠️ ' + l.txt + ': ' + v + tr(' В'), tr('Норма ') + settings.vMin + '–' + settings.vMax + tr(' В. Лучше отключить чувствительную технику.'), { tag: 'volt', sound: 'down' });
-  else toast(tr('Записал: ') + v + tr(' В — в норме'));
+  else if (l.cls === 'bad') alertUser('⚠️ ' + l.txt + ': ' + vs + tr(' В'), tr('Норма ') + settings.vMin + '–' + settings.vMax + tr(' В. Лучше отключить чувствительную технику.'), { tag: 'volt', sound: 'down' });
+  else toast(tr('Записал: ') + vs + tr(' В — в норме'));
   renderVolts();
 }
 
@@ -359,16 +365,21 @@ async function requestWake() {
 
 async function enterMonitor() {
   const m = $('#monitor');
+  if (!m.hidden) return;
   m.hidden = false;
-  try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { /* ignore */ }
-  const ok = await requestWake();
-  if (!ok) toast(tr('Не получилось запретить экрану гаснуть. Увеличь время отключения экрана в настройках.'), 6000);
+  clearInterval(monTimer);
+  clearInterval(moveTimer);
   renderMonitor();
   monTimer = setInterval(renderMonitor, 1000);
   moveTimer = setInterval(moveMonitor, 60e3);
+  try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { /* ignore */ }
+  if (m.hidden) return; // успели выйти, пока открывался полный экран
+  const ok = await requestWake();
+  if (!ok) toast(tr('Не получилось запретить экрану гаснуть. Увеличь время отключения экрана в настройках.'), 6000);
 }
 
 function exitMonitor() {
+  if ($('#monitor').hidden) return;
   $('#monitor').hidden = true;
   clearInterval(monTimer);
   clearInterval(moveTimer);
@@ -410,6 +421,13 @@ export function init() {
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !$('#monitor').hidden) requestWake();
+  });
+  // Esc на компьютере или «назад» на телефоне (выход из полного экрана) — тоже выход из монитора
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') exitMonitor(); });
+  let wasFull = false;
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) wasFull = true;
+    else if (wasFull) { wasFull = false; exitMonitor(); }
   });
 
   $('#manOff').addEventListener('click', () => {

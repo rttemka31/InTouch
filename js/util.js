@@ -6,7 +6,14 @@ const PREFIX = 'sv.';
 export function load(key, def) {
   try {
     const raw = localStorage.getItem(PREFIX + key);
-    if (raw != null) return JSON.parse(raw);
+    if (raw != null) {
+      const v = JSON.parse(raw);
+      // данные не того вида (испорченная или подправленная копия) — берём значение по умолчанию, а не падаем
+      if (def != null && typeof def === 'object') {
+        const bad = Array.isArray(def) ? !Array.isArray(v) : (v == null || typeof v !== 'object' || Array.isArray(v));
+        if (!bad) return v;
+      } else return v;
+    }
   } catch (e) { /* хранилище недоступно — работаем с значением по умолчанию */ }
   return JSON.parse(JSON.stringify(def));
 }
@@ -216,7 +223,7 @@ export async function alertUser(title, body, { tag = 'sv', sound = 'info', vib =
   vibrate(vib);
   if (settings.notif && canNotify() && Notification.permission === 'granted') {
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no sw')), 1500))]);
       await reg.showNotification(title, {
         body, tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', vibrate: vib,
       });

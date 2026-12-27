@@ -1,6 +1,6 @@
 // Раздел «Главная»: все главные цифры в одном месте крупными плитками.
 // Нажатие на плитку открывает подробный раздел.
-import { $, $$, on, emit, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast, DOWN, paintGen, setText, setHTML, setCls, setBar } from './util.js';
+import { $, $$, on, emit, esc, cssVar, fmtDur, fmtDurShort, fmtSpeed, settings, toast, DOWN, paintGen, setText, setHTML, setCls, setBar } from './util.js';
 import { ipInfo, maskIp } from './ip.js';
 import { net, downtime, connInfo, qualityWord, runSpeedTest, isSpeedBusy, stability, stabilityWord } from './net.js';
 import { power, summary as powerSummary, upsSummary } from './power.js';
@@ -57,13 +57,14 @@ function set(id, value, sub, cls = '') {
     // лишний пересчёт страницы не нужен
     const len = value.replace(/<[^>]+>/g, '').length;
     if (len !== v._len) {
-      v.classList.remove('fit', 'fit2');
+      v.classList.remove('fit', 'fit2', 'fit3');
       v._len = len;
       if (len > 6) {
         if (!v.clientWidth) { v._h = null; v._len = -1; } // плитка скрыта — измерим, когда покажется
-        else if (v.scrollWidth > v.clientWidth + 1) {
+        else if (v.scrollWidth > v.clientWidth) {
           v.classList.add('fit');
-          if (v.scrollWidth > v.clientWidth + 1) v.classList.add('fit2');
+          if (v.scrollWidth > v.clientWidth) v.classList.add('fit2');
+          if (v.scrollWidth > v.clientWidth) v.classList.add('fit3');
         }
       }
     }
@@ -207,7 +208,7 @@ export function render() {
     .filter(Boolean).join(' · ');
   if (ipInfo.ip) {
     const changed = ipInfo.changedAt && now - ipInfo.changedAt < 864e5 ? tr(' · сменился ') + fmtDurShort(now - ipInfo.changedAt) + tr(' назад') : '';
-    set('ip', `<span class="ip-v">${shownIp}</span>`, (ipSub || (settings.hideIp ? tr('нажми, чтобы показать') : tr('нажми, чтобы скопировать'))) + changed);
+    set('ip', `<span class="ip-v${String(ipInfo.ip).includes(':') ? ' v6' : ''}">${esc(shownIp)}</span>`, (ipSub || (settings.hideIp ? tr('нажми, чтобы показать') : tr('нажми, чтобы скопировать'))) + changed);
   } else set('ip', ipInfo.error ? tr('нет') : '…', ipInfo.error ? tr('не получилось узнать') : tr('узнаю адрес'));
 
   // пропадания за сутки
@@ -225,7 +226,9 @@ function ipClick() {
     revealUntil = Date.now() + 10e3;
     toast(tr('IP показан на 10 секунд'));
   } else {
-    try { navigator.clipboard.writeText(ipInfo.ip); toast(tr('IP скопирован: ') + ipInfo.ip); } catch (e) { /* без буфера обмена */ }
+    const ip = ipInfo.ip;
+    Promise.resolve().then(() => navigator.clipboard.writeText(ip))
+      .then(() => toast(tr('IP скопирован: ') + ip), () => toast(tr('Не получилось скопировать. IP: ') + ip, 5000));
   }
   render();
 }
@@ -243,9 +246,18 @@ export function init() {
     if (tile && tile.dataset.go) emit('go', tile.dataset.go);
   });
   $('#homeGrid').addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tile[data-go]')) { e.preventDefault(); emit('go', e.target.dataset.go); }
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('.tile[data-go]')) return;
+    e.preventDefault();
+    if (e.target.id === 't-ip') ipClick();
+    else if (e.target.dataset.go) emit('go', e.target.dataset.go);
   });
   on('tab', t => { if (t === 'home') render(); });
+  // поворот телефона или другой размер окна: заново подбираем размер цифр в плитках
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { $$('#homeGrid .t-v').forEach(v => { v._h = null; v._len = -1; }); render(); }, 200);
+  });
   on('ip', render);
   on('settings', render);
   setInterval(() => { if (!document.hidden) render(); }, 1000);

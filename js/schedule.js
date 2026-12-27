@@ -7,26 +7,42 @@ import {
 import { officialIntervals } from './official.js';
 import { tr, DEC } from './i18n.js';
 
-let entries = load('sched', []); // {id, mode: daily|week|date, days:[0..6], date:'YYYY-MM-DD', from:'HH:MM', to:'HH:MM'}
+const HHMM = /^\d{1,2}:\d{2}/;
+// записи без времени или с непонятным режимом (испорченная копия) пропускаем
+let entries = load('sched', []).filter(en => en && HHMM.test(en.from) && HHMM.test(en.to) &&
+  (en.mode === 'daily' || (en.mode === 'week' && Array.isArray(en.days)) || (en.mode === 'date' && typeof en.date === 'string'))); // {id, mode: daily|week|date, days:[0..6], date:'YYYY-MM-DD', from:'HH:MM', to:'HH:MM'}
 let notified = load('schedNotified', {}); // ключ -> время
 let checklist = load('checklist', null);
+if (Array.isArray(checklist)) checklist = checklist.filter(c => c && typeof c.t === 'string');
+else checklist = null;
 
-const DEFAULT_CHECK = [
-  tr('Зарядить телефон и павербанки'),
-  tr('Набрать воды'),
-  tr('Подготовить фонарик'),
-  tr('Скачать фильмы и карты офлайн'),
-  tr('Налить термос с горячей водой'),
+const DEFAULT_RU = [
+  'Зарядить телефон и павербанки',
+  'Набрать воды',
+  'Подготовить фонарик',
+  'Скачать фильмы и карты офлайн',
+  'Налить термос с горячей водой',
 ];
+const DEFAULT_CHECK = DEFAULT_RU.map(t => tr(t));
 // старый список из 10 пунктов, если его не меняли, заменяем новым коротким
 const OLD_DEFAULT = [tr('Зарядить телефон'), tr('Зарядить павербанки'), tr('Зарядить ноутбук и наушники'), tr('Набрать воды'),
   tr('Подготовить фонарик или свечи'), tr('Заправить генератор'), tr('Скачать фильмы и карты офлайн'),
   tr('Вскипятить чайник, налить термос'), tr('Снять немного наличных'), tr('Проверить, что роутер на ИБП')];
-const freshList = () => DEFAULT_CHECK.map(t => ({ id: uid() + Math.random().toString(36).slice(2, 4), t, d: false }));
+const freshList = () => DEFAULT_CHECK.map((t, k) => ({ id: uid() + Math.random().toString(36).slice(2, 4), t, k, d: false }));
 if (!checklist || (checklist.length === OLD_DEFAULT.length && checklist.every((c, i) => c.t === OLD_DEFAULT[i]))) {
   checklist = freshList();
   save('checklist', checklist);
+} else if (checklist.some(c => c.k == null)) {
+  // старые списки без номеров: узнаём стандартные пункты по тексту (на русском или на текущем языке)
+  let found = false;
+  checklist.forEach(c => {
+    if (c.k != null) return;
+    const k = DEFAULT_RU.findIndex((ru, i) => c.t === ru || c.t === DEFAULT_CHECK[i]);
+    if (k >= 0) { c.k = k; found = true; }
+  });
+  if (found) save('checklist', checklist);
 }
+const itemText = c => (c.k != null && DEFAULT_CHECK[c.k] ? DEFAULT_CHECK[c.k] : c.t);
 
 let mode = 'daily';
 const pickedDays = new Set([1, 2, 3, 4, 5]);
@@ -60,12 +76,21 @@ export function occurrences(from, to, withMaybe = false) {
     }
   }
   out.sort((x, y) => x.s - y.s);
-  // убираем дубли от одинаковых записей
-  return out.filter((o, i) => !i || o.s !== out[i - 1].s || o.e !== out[i - 1].e);
+  // склеиваем отключения внахлёст и встык (официальное и своё, две свои записи): «света нет до» — по самому позднему концу.
+  // «Возможные» отключения не смешиваем с точными
+  const merged = [];
+  for (const o of out) {
+    const last = merged.length ? merged[merged.length - 1] : null;
+    if (last && o.s <= last.e && !!o.p === !!last.p) {
+      last.e = Math.max(last.e, o.e);
+      if (o.off) last.off = true;
+    } else merged.push({ ...o });
+  }
+  return merged;
 }
 
 export function current(now = Date.now()) {
-  return occurrences(now - 2 * 864e5, now + 1).find(o => o.s <= now && o.e > now) || null;
+  return occurrences(now - 2 * 864e5, now + 2 * 864e5).find(o => o.s <= now && o.e > now) || null;
 }
 export function next(now = Date.now()) {
   return occurrences(now, now + 8 * 864e5).find(o => o.s > now) || null;
@@ -189,11 +214,13 @@ function addEntry(e) {
 function checkReminders() {
   const now = Date.now();
   const lead = settings.remindMin * 60e3;
+  let changed = false;
   for (const o of occurrences(now, now + lead + 60e3)) {
     const key = o.s + ':' + o.e;
     if (notified[key]) continue;
     if (o.s > now && o.s - now <= lead) {
       notified[key] = now;
+      changed = true;
       const left = checklist.filter(c => !c.d).length;
       alertUser(
         tr('⏰ Через ') + fmtDur(o.s - now) + tr(' отключение света'),
@@ -207,12 +234,13 @@ function checkReminders() {
     const key = 'end:' + o.s + ':' + o.e;
     if (o.e <= now && o.e > now - 30 * 60e3 && !notified[key]) {
       notified[key] = now;
+      changed = true;
       autoResetChecklist();
     }
   }
   // забываем старые отметки
-  for (const k of Object.keys(notified)) if (now - notified[k] > 3 * 864e5) delete notified[k];
-  save('schedNotified', notified);
+  for (const k of Object.keys(notified)) if (now - notified[k] > 3 * 864e5) { delete notified[k]; changed = true; }
+  if (changed) save('schedNotified', notified);
 }
 
 // ---------- чек-лист ----------
@@ -221,7 +249,7 @@ function renderCheck() {
   $('#checkCount').textContent = done + tr(' из ') + checklist.length;
   $('#checkReset').hidden = !done;
   $('#checkList').innerHTML = checklist.map(c =>
-    `<li class="${c.d ? 'done' : ''}"><label><input type="checkbox" data-id="${esc(c.id)}" ${c.d ? 'checked' : ''}><span>${esc(c.t)}</span></label><button class="x" data-cdel="${esc(c.id)}" aria-label="${tr('Удалить пункт')}">×</button></li>`,
+    `<li class="${c.d ? 'done' : ''}"><label><input type="checkbox" data-id="${esc(c.id)}" ${c.d ? 'checked' : ''}><span>${esc(itemText(c))}</span></label><button class="x" data-cdel="${esc(c.id)}" aria-label="${tr('Удалить пункт')}">×</button></li>`,
   ).join('');
 }
 const saveCheck = () => save('checklist', checklist);

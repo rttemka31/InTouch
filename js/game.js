@@ -111,6 +111,7 @@ function newCity() {
   const keep = { taps: s.taps, made: s.made, started: s.started, auto: s.auto };
   s = Object.assign(G.newGame(s.cities + 1), keep);
   toast(tr('🌆 Новый город! Бонус ×') + fmtNum(G.mult(s), 2));
+  $('#gAuto').checked = !!s.auto;
   persist();
   renderShop();
   updateUI();
@@ -216,8 +217,10 @@ function onTap(e) {
   const f = document.createElement('div');
   f.className = 'floater';
   f.textContent = '+' + fmtWh(amt);
-  f.style.left = (e.clientX || window.innerWidth / 2) + 'px';
-  f.style.top = (e.clientY || 300) - 20 + 'px';
+  // с клавиатуры координат нажатия нет — цифра всплывает над самой кнопкой
+  const r = !e.clientX && e.currentTarget && e.currentTarget.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : null;
+  f.style.left = (e.clientX || (r ? r.left + r.width / 2 : window.innerWidth / 2)) + 'px';
+  f.style.top = (e.clientY || (r ? r.top + r.height / 2 : 300)) - 20 + 'px';
   document.body.appendChild(f);
   setTimeout(() => f.remove(), 900);
   if (s.auto) autoLight();
@@ -558,6 +561,7 @@ export function init() {
   const tap = $('#gTap');
   tap.addEventListener('pointerdown', e => { lastTapAt = performance.now(); onTap(e); });
   tap.addEventListener('contextmenu', e => e.preventDefault());
+  tap.addEventListener('click', e => { if (e.detail === 0) { lastTapAt = performance.now(); onTap(e); } });
   $('#gGoalBtn').addEventListener('click', e => {
     if (e.currentTarget.dataset.act === 'city') newCity(); else lightNext(false);
   });
@@ -585,6 +589,8 @@ export function init() {
   $('#gReset').addEventListener('click', () => {
     if (!confirm(tr('Точно начать игру с нуля? Прогресс пропадёт.'))) return;
     s = G.newGame();
+    s.buyQty = buyQty;
+    $('#gAuto').checked = false;
     persist();
     renderShop();
     renderStats();

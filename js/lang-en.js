@@ -712,4 +712,8 @@ export const EN = {
   "InTouch": "InTouch",
   "в файле нет иконки": "the file has no icon",
   "иконка не найдена": "icon not found",
+  "Не получилось скопировать. IP:": "Couldn't copy. IP:",
+  "скачана версия": "downloaded version",
+  "изменилось файлов": "files changed",
+  "ошибка:": "error:",
 };

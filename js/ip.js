@@ -46,7 +46,7 @@ export function getGeo(maxAge = 10 * 60e3) {
 }
 
 // Маска для скрытого адреса: видно только, что он есть.
-export const maskIp = ip => (ip ? ip.replace(/\d/g, '•') : '');
+export const maskIp = ip => (ip ? String(ip).replace(/[0-9a-f]/gi, '•') : '');
 
 export function init() {
   const refresh = () => getGeo(0).catch(() => {});

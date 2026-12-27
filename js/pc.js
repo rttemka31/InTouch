@@ -50,7 +50,11 @@ async function poll() {
     render();
   } catch (e) {
     pc.fails++;
-    if (pc.on && pc.fails >= 3) { renderDown(tr('Сервер не отвечает. Запусти иконку InTouch на рабочем столе.')); $('#pillLoad').hidden = true; }
+    if (pc.on && pc.fails >= 3) {
+      renderDown(tr('Сервер не отвечает. Запусти иконку InTouch на рабочем столе.'));
+      $('#pillLoad').hidden = true;
+      pc.on = false;
+    }
   }
   // свёрнутое окно опрашивает редко — этого хватает, чтобы сервер не выключился
   // живые цифры на «Главной» и в «Сети» — раз в секунду, в других разделах хватит раза в 2 секунды

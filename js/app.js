@@ -18,7 +18,7 @@ import * as layout from './layout.js';
 import { tr, DEC, lang, setLang, translatePage } from './i18n.js';
 import * as motion from './motion.js';
 
-const VERSION = '1.10.1'; // должна совпадать с version.json
+const VERSION = '1.10.2'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 // репозиторий переименован из Test в InTouch — сайт теперь по новому адресу
 const REMOTE_VERSION = 'https://rttemka31.github.io/InTouch/version.json';
@@ -28,6 +28,7 @@ const TABS = ['home', 'net', 'power', 'plan', 'game', 'more'];
 let current = 'home';
 
 function go(tab, dir = 0) {
+  if (!TABS.includes(tab)) return; // неизвестный раздел — остаёмся где были
   current = tab;
   $$('.tab').forEach(t => {
     const on = t.id === 'tab-' + tab;
@@ -112,20 +113,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // На компьютере: сначала быстро спрашиваем сайт, есть ли версия новее. Если нет —
 // отвечаем сразу. Если есть — просим сервер скачать её и ждём, пока файлы обновятся.
-async function pcUpdate(onStep) {
+async function pcUpdate(onStep, force = false) {
   let remote = null;
   try {
     const r = await fetch(REMOTE_VERSION + '?_=' + Date.now(), { cache: 'no-store' });
     if (r.ok) remote = await r.json();
   } catch (e) { /* сайт недоступен — проверим только свои файлы */ }
   if (remote && !newer(remote.v, VERSION)) return 'same';
-  if (await checkUpdate(true) === 'new') return 'new';
+  if (await checkUpdate(force) === 'new') return 'new';
   if (!remote) return 'error';
   if (onStep) onStep(tr('Скачиваю ') + remote.v + '…');
   try { await fetch('api/update', { cache: 'no-store' }); } catch (e) { return 'error'; }
   for (let i = 0; i < 20; i++) {
     await sleep(2000);
-    if (await checkUpdate(true) === 'new') return 'new';
+    if (await checkUpdate(force) === 'new') return 'new';
   }
   return 'error';
 }
@@ -140,7 +141,7 @@ async function manualUpdateCheck() {
   const btn = $('#updCheck');
   btn.disabled = true;
   btn.textContent = tr('🔄 Проверяю…');
-  const res = isPcServer ? await pcUpdate(text => { btn.textContent = '🔄 ' + text; }) : await checkUpdate(true);
+  const res = isPcServer ? await pcUpdate(text => { btn.textContent = '🔄 ' + text; }, true) : await checkUpdate(true);
   if (isPcServer) showUpdateLog();
   btn.disabled = false;
   btn.textContent = tr('🔄 Проверить обновления');
@@ -154,7 +155,8 @@ async function showUpdateLog() {
   try {
     const r = await fetch('api/info', { cache: 'no-store' });
     const d = await r.json();
-    const last = (d.log || []).slice(-1)[0];
+    const last = String((d.log || []).slice(-1)[0] || '')
+      .replace('скачана версия', tr('скачана версия')).replace('изменилось файлов', tr('изменилось файлов')).replace('· ошибка:', '· ' + tr('ошибка:'));
     $('#updLog').textContent = last ? tr('Последняя проверка: ') + last : tr('Сервер ещё не проверял обновления.');
   } catch (e) { /* старый сервер без журнала */ }
 }
@@ -258,10 +260,23 @@ function bindSettings() {
     if (!f) return;
     try {
       const obj = JSON.parse(await f.text());
-      if (obj.app !== 'svet-i-set' || !obj.data) throw new Error('not ours');
+      if (!obj || obj.app !== 'svet-i-set' || !obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) throw new Error('not ours');
       if (!confirm(tr('Заменить текущие данные данными из копии?'))) return;
-      Object.entries(obj.data).forEach(([k, v]) => save(k, v));
       window.__svReloading = true;
+      const data = { ...obj.data };
+      const at = Number(obj.at) || Date.now();
+      // незакрытые отключения из копии закрываем временем копии — иначе выйдет, что света или сети не было всё это время
+      for (const k of ['powerLog', 'netLog']) {
+        const log = data[k];
+        const last = Array.isArray(log) && log[log.length - 1];
+        if (last && last.e == null) { last.e = Math.max(last.s, at); last.a = 1; }
+      }
+      // есть ли свет сейчас, узнаем заново по зарядке этого устройства; время его работы — тоже своё
+      data.powerMon = { state: null, since: Date.now() };
+      delete data.lastSeen;
+      // «заменить» — значит и убрать то, чего в копии нет (язык и приветствие оставляем)
+      for (const k of Object.keys(allData())) if (!(k in data) && k !== 'lang' && k !== 'welcomed') remove(k);
+      Object.entries(data).forEach(([k, v]) => save(k, v));
       toast(tr('Готово, перезапускаю…'));
       setTimeout(() => location.reload(), 600);
     } catch (err) {
@@ -270,7 +285,7 @@ function bindSettings() {
   });
   $('#clearLogs').addEventListener('click', () => {
     if (!confirm(tr('Очистить журналы света, интернета и напряжения? Игра и график останутся.'))) return;
-    ['netLog', 'netSamples', 'netSpeeds', 'volts'].forEach(remove);
+    ['netLog', 'netSamples', 'netSpeeds', 'netHourly', 'volts'].forEach(remove);
     power.clearLogs();
     window.__svReloading = true;
     toast(tr('Журналы очищены'));
@@ -332,17 +347,9 @@ function start() {
   $('#helpBtn').addEventListener('click', () => showWelcome(true));
   $('#version').textContent = tr('Версия ') + VERSION + tr('. Данные хранятся только на этом устройстве.');
 
-  net.init();
-  power.init();
-  schedule.init();
-  game.init();
-  pc.init();
-  diag.init();
-  hours.init();
-  lan.init();
-  official.init();
-  ip.init();
-  home.init();
+  for (const m of [net, power, schedule, game, pc, diag, hours, lan, official, ip, home]) {
+    try { m.init(); } catch (e) { console.error(e); }
+  }
   on('go', t => go(t));
 
   touchSeen();
@@ -351,7 +358,7 @@ function start() {
 
   let first = 'home';
   try { first = new URLSearchParams(location.search).get('tab') || sessionStorage.getItem('sv.tab') || 'home'; } catch (e) { /* ignore */ }
-  go($('#tab-' + first) ? first : 'home');
+  go(TABS.includes(first) ? first : 'home');
   showWelcome(false);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

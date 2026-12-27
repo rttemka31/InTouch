@@ -75,6 +75,12 @@ function fromPrimary(json, region, group) {
   return { intervals: merge(out), emergency: !!r.emergency, days: Object.keys(days).map(kyivMidnight) };
 }
 
+// какие очереди есть в файле запасного источника
+function fallbackGroups(json) {
+  const first = Object.values((json.fact && json.fact.data) || {})[0] || {};
+  return Object.keys(first).filter(k => k.startsWith('GPV')).map(k => k.slice(3)).sort(groupSort);
+}
+
 function fromFallback(json, group) {
   const key = 'GPV' + group;
   const out = [];
@@ -96,9 +102,7 @@ function fromFallback(json, group) {
     }
   }
   if (!days.length) return null;
-  const firstDay = Object.values(json.fact.data)[0] || {};
-  const groups = Object.keys(firstDay).filter(k => k.startsWith('GPV')).map(k => k.slice(3)).sort(groupSort);
-  return { intervals: merge(out), emergency: false, days, groups, updated: json.fact && json.fact.update };
+  return { intervals: merge(out), emergency: false, days, updated: json.fact && json.fact.update };
 }
 
 // ---------- что изменилось в графике ----------
@@ -143,9 +147,11 @@ async function getJson(url) {
 }
 
 // Загружаем список регионов и график выбранной очереди.
+let lastTry = 0;
 export async function refresh(manual = false) {
   if (official.busy) return;
   official.busy = true;
+  lastTry = Date.now();
   official.error = '';
   render();
   const { region, group } = official.cfg;
@@ -159,16 +165,16 @@ export async function refresh(manual = false) {
       if (p && (p.intervals.length || p.days.length)) result = { ...p, src: 'monitor', updated: '' };
     }
   } catch (e) { official.error = 'main'; }
-  if (region && group && !result && FALLBACK[region]) {
+  const reg0 = official.regions.find(r => r.id === region);
+  if (region && FALLBACK[region] && (group ? !result : !(reg0 && reg0.groups.length))) {
     try {
-      const f = fromFallback(await getJson(FALLBACK_URL(FALLBACK[region].file)), group);
-      if (f) {
-        result = { ...f, src: 'dtek' };
-        // основной источник недоступен — берём список очередей из запасного
-        if (!official.regions.length) official.regions = Object.entries(FALLBACK).map(([id, v]) => ({ id, name: v.name, groups: [] }));
-        const reg = official.regions.find(r => r.id === region);
-        if (reg && !reg.groups.length) reg.groups = f.groups;
-      }
+      const fj = await getJson(FALLBACK_URL(FALLBACK[region].file));
+      const f = group ? fromFallback(fj, group) : null;
+      if (f) result = { ...f, src: 'dtek' };
+      // основной источник недоступен — берём список очередей из запасного
+      if (!official.regions.length) official.regions = Object.entries(FALLBACK).map(([id, v]) => ({ id, name: v.name, groups: [] }));
+      const reg = official.regions.find(r => r.id === region);
+      if (reg && !reg.groups.length) reg.groups = fallbackGroups(fj);
     } catch (e) { /* запасной источник тоже недоступен */ }
   }
   if (!official.regions.length) official.regions = Object.entries(FALLBACK).map(([id, v]) => ({ id, name: v.name, groups: [] }));
@@ -226,9 +232,11 @@ export async function detect(manual = false) {
       else { const hit = GEO_MAP.find(([re]) => re.test(region) || re.test(city)); if (hit) id = hit[1]; }
     }
     official.cfg.detected = id || 'none';
-    if (id && !official.cfg.region) official.cfg.region = id;
+    const switched = id && official.cfg.region !== id && (manual || !official.cfg.region);
+    if (switched) { official.cfg.region = id; official.cfg.group = ''; }
     save('official', official.cfg);
     if (manual) toast(id ? tr('Нашёл регион: ') + regionName(id) : tr('Не нашёл регион с официальными графиками. Выбери вручную.'));
+    if (switched) { emit('official'); if (!hasGroups(id)) refresh(false); }
   } catch (e) {
     official.cfg.detected = 'error';
     save('official', official.cfg);
@@ -240,6 +248,7 @@ export async function detect(manual = false) {
 // название региона на языке интерфейса (украинское и английское приходят вместе с графиком)
 const rName = r => r[lang] || r.name;
 const regionName = id => { const r = official.regions.find(x => x.id === id); return (r && rName(r)) || (FALLBACK[id] || {}).name || id; };
+const hasGroups = id => { const r = official.regions.find(x => x.id === id); return !!(r && r.groups && r.groups.length); };
 
 // ---------- интерфейс ----------
 function fillSelects() {
@@ -318,6 +327,8 @@ export function init() {
     save('official', official.cfg);
     render();
     emit('official');
+    // список очередей этого региона ещё не загружен — загрузим
+    if (official.cfg.region && !hasGroups(official.cfg.region)) refresh(false);
   });
   $('#offGroup').addEventListener('change', e => {
     official.cfg.group = e.target.value;
@@ -336,7 +347,9 @@ export function init() {
     render();
     // первый раз в разделе «График» — пробуем определить регион сами
     if (!official.cfg.region && !official.cfg.detected) detect(false);
-    if (!official.regions.length || Date.now() - ((official.cache && official.cache.at) || 0) > REFRESH_MS) refresh(false);
+    const age = Date.now() - ((official.cache && official.cache.at) || 0);
+    const due = official.cfg.group ? age > REFRESH_MS : !official.regions.length || Date.now() - lastTry > 6 * 3600e3;
+    if (due && Date.now() - lastTry > 60e3) refresh(false);
   });
   // проверяем свежий график и в свёрнутом окне — чтобы вовремя сообщить об изменениях
   const tick = () => {

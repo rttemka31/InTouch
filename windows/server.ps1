@@ -782,6 +782,12 @@ $script:byeAt = $null
 
 function Invoke-Request($ctx) {
   $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
+  # запросы к /api/ — только от самого приложения: чужой сайт в браузере не должен выключать сервер или читать данные
+  $site = [string]$ctx.Request.Headers['Sec-Fetch-Site']
+  if ($path.StartsWith('/api/') -and $site -and $site -ne 'same-origin' -and $site -ne 'none') {
+    Send-Text $ctx 'Forbidden' 403
+    return
+  }
   switch ($path) {
     '/api/ping' { Send-Json $ctx ([ordered]@{ app = 'svet-i-set'; v = 1; sv = $ServerVersion }); return }
     '/api/appicon' {

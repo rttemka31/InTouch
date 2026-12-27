@@ -322,6 +322,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .facts { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; }
 
 @media (max-width: 360px) {
+  .stat b { font-size: 15px; letter-spacing: -0.3px; }
   .pill { padding: 5px 8px; font-size: 13px; }
   .brand { font-size: 16px; }
   .hero-title { font-size: 20px; }
@@ -513,6 +514,8 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .t-v.fit small { font-size: 12px; margin-left: 2px; }
 .t-v.fit2 { font-size: 17px; letter-spacing: -0.2px; }
 .t-v.fit2 small { font-size: 11px; }
+.t-v.fit3 { font-size: 14px; letter-spacing: -0.2px; }
+.t-v.fit3 small { font-size: 10px; }
 .t-s { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile.good .t-v { color: var(--good); }
 .tile.warn .t-v { color: var(--warn); }
@@ -558,6 +561,8 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 /* ---------- v1.5: главная карточка сети — 4 показателя ---------- */
 .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 480px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* узкое окно на компьютере: цифры сети рядом со статусом в два ряда, иначе «Быстрая» обрезается */
+@media (min-width: 900px) and (max-width: 1199px) { #netHero .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi-v.good { color: var(--good); }
 .kpi-v.warn { color: var(--warn); }
 .kpi-v.bad { color: var(--bad); }
@@ -581,6 +586,13 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .dg-i { font-size: 22px; }
 .dg-l { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dg-s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
+/* в узкой карточке (телефон, узкое окно на компьютере) пять узлов в ряд не помещались («Тел…», «Инт…») — ставим 3 + 2 */
+#diagBody { container-type: inline-size; }
+@container (max-width: 440px) {
+  .dg-chain { display: flex; flex-wrap: wrap; justify-content: center; }
+  .dg-node { flex: 0 0 calc((100% - 12px) / 3); }
+  .dg-s { white-space: normal; }
+}
 .dg-svc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .dg-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card-2); border-radius: 999px; padding: 5px 10px; font-size: 14px; }
 .dg-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
@@ -707,6 +719,10 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .ip-v { font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
 #t-ip .t-v { font-size: 24px; }
 @media (min-width: 900px) { #t-ip .t-v { font-size: 28px; } }
+#t-ip .t-v.fit { font-size: 20px; }
+#t-ip .t-v.fit2 { font-size: 17px; }
+#t-ip .t-v.fit3 { font-size: 14px; }
+#t-ip .t-v:has(.v6) { font-size: 17px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
 
 /* ---------- v1.7: постоянные колонки на компьютере ---------- */
 .cols { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 16px; align-items: start; }

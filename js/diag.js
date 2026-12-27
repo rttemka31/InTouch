@@ -1,6 +1,6 @@
 // «Где поломка»: проверяем цепочку устройство → роутер → интернет → DNS → сервисы
 // и говорим простыми словами, где проблема.
-import { $, esc, on, emit, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
+import { $, esc, on, emit, toast, isPcServer, isMobile, fmtDurShort, apiGet, errText } from './util.js';
 import { net, stability } from './net.js';
 import { tr, DEC } from './i18n.js';
 
@@ -109,14 +109,14 @@ export function render() {
   const okCount = r.services.filter(s => s.ms != null).length;
   const pcd = r.pc;
   const gwState = !pcd ? 'unknown' : (pcd.gw && pcd.gw.n >= 3 && pcd.gw.loss >= 60) ? 'bad' : pcd.gw ? 'good' : 'unknown';
-  const gwSub = !pcd ? (isPcServer ? tr('нет данных') : tr('не видно с телефона')) : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + tr(' мс') : pcd.gw ? tr('не отвечает') : tr('нет данных');
+  const gwSub = !pcd ? (isMobile ? tr('не видно с телефона') : tr('нет данных')) : pcd.gw && pcd.gw.avg != null ? pcd.gw.avg + tr(' мс') : pcd.gw ? tr('не отвечает') : tr('нет данных');
   const inetState = v.key === 'provider' ? 'bad' : (okCount ? 'good' : 'bad');
   const dnsState = pcd ? (pcd.dnsOk ? 'good' : 'bad') : (okCount ? 'good' : 'unknown');
   const svcState = okCount === r.services.length ? 'good' : okCount ? 'warn' : 'bad';
   box.innerHTML =
     `<div class="dg-verdict ${v.cls}"><b>${esc(v.title)}</b><span>${esc(v.tip)}</span></div>` +
     '<div class="dg-chain">' +
-      node(isPcServer ? tr('ПК') : tr('Телефон'), isPcServer ? '💻' : '📱', r.online ? 'good' : 'bad', r.online ? tr('в сети') : tr('нет сети')) +
+      node(isMobile ? tr('Телефон') : tr('ПК'), isMobile ? '📱' : '💻', r.online ? 'good' : 'bad', r.online ? tr('в сети') : tr('нет сети')) +
       node(tr('Роутер'), '🏠', r.online ? gwState : 'unknown', gwSub) +
       node(tr('Интернет'), '🌐', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + tr(' мс') : '') +
       node('DNS', '🔤', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + tr(' мс') : '') +
