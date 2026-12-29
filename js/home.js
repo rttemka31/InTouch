@@ -9,29 +9,30 @@ import { lan } from './lan.js';
 import { summary as planSummary } from './schedule.js';
 import { pc, fmtMbit, capacity } from './pc.js';
 import { tr, DEC } from './i18n.js';
+import { icon, SKELETON as SK } from './icons.js';
 
 // Плитки: id, раздел для перехода, подпись, только для компьютера с сервером
 const TILES = [
-  { id: 'net', go: 'net', label: tr('🌐 Интернет'), wideOnPhone: true },
-  { id: 'power', go: 'power', label: tr('💡 Свет') },
-  { id: 'ping', go: 'net', label: tr('📶 Пинг'), spark: true },
-  { id: 'down', go: 'net', label: tr('⬇️ Скачивание'), pc: true, spark: true },
-  { id: 'up', go: 'net', label: tr('⬆️ Отдача'), pc: true, spark: true },
-  { id: 'load', go: 'net', label: tr('📊 Загрузка сети'), pc: true, bar: true },
-  { id: 'speed', go: 'net', label: tr('🚀 Скорость'), button: tr('Измерить скорость') },
-  { id: 'plan', go: 'plan', label: tr('🗓️ График') },
-  { id: 'day', go: 'net', label: tr('📅 За сутки') },
-  { id: 'diag', go: 'net', label: tr('🩺 Где поломка') },
-  { id: 'ip', go: '', label: tr('🌍 IP-адрес') },
-  { id: 'ups', go: 'power', label: tr('🔋 ИБП'), hide: true },
-  { id: 'lan', go: 'net', label: tr('👥 Кто в сети'), pc: true },
-  { id: 'link', go: 'net', label: tr('📡 Подключение') },
+  { id: 'net', go: 'net', ic: 'globe', label: tr('Интернет'), wideOnPhone: true },
+  { id: 'power', go: 'power', ic: 'bulb', label: tr('Свет') },
+  { id: 'ping', go: 'net', ic: 'signal', label: tr('Пинг'), spark: true },
+  { id: 'down', go: 'net', ic: 'down', label: tr('Скачивание'), pc: true, spark: true },
+  { id: 'up', go: 'net', ic: 'up', label: tr('Отдача'), pc: true, spark: true },
+  { id: 'load', go: 'net', ic: 'chart', label: tr('Загрузка сети'), pc: true, bar: true },
+  { id: 'speed', go: 'net', ic: 'gauge', label: tr('Скорость'), button: tr('Измерить скорость') },
+  { id: 'plan', go: 'plan', ic: 'calendar', label: tr('График') },
+  { id: 'day', go: 'net', ic: 'history', label: tr('За сутки') },
+  { id: 'diag', go: 'net', ic: 'pulse', label: tr('Где поломка§tile') },
+  { id: 'ip', go: '', ic: 'pin', label: tr('IP-адрес') },
+  { id: 'ups', go: 'power', ic: 'battery', label: tr('ИБП'), hide: true },
+  { id: 'lan', go: 'net', ic: 'users', label: tr('Кто в сети'), pc: true },
+  { id: 'link', go: 'net', ic: 'antenna', label: tr('Подключение') },
 ];
 
 function build() {
   $('#homeGrid').innerHTML = TILES.map(t =>
     `<div class="tile${t.wideOnPhone ? ' wide' : ''}" id="t-${t.id}" data-go="${t.go}" role="button" tabindex="0"${t.pc || t.hide ? ' hidden' : ''}>` +
-      `<div class="t-l">${t.label}</div>` +
+      `<div class="t-l">${icon(t.ic)}<span>${t.label}</span></div>` +
       `<div class="t-v" id="t-${t.id}-v">—</div>` +
       `<div class="t-s" id="t-${t.id}-s">&nbsp;</div>` +
       (t.bar ? `<div class="t-bar"><i id="t-${t.id}-bar"></i></div>` : '') +
@@ -114,7 +115,7 @@ export function render() {
 
   // интернет
   const st = net.online;
-  set('net', st == null ? tr('Проверяю…') : st ? tr('Есть§net') : tr('Нет§net'), st == null ? '' : tr('уже {0}', fmtDur(now - net.since)), st == null ? '' : st ? 'good' : 'bad');
+  set('net', st == null ? SK : st ? tr('Есть§net') : tr('Нет§net'), st == null ? '' : tr('уже {0}', fmtDur(now - net.since)), st == null ? '' : st ? 'good' : 'bad');
 
   // пинг
   const ok = net.samples.filter(s => s.v != null).slice(-10);
@@ -123,8 +124,8 @@ export function render() {
   const stb = stability();
   const sw = stabilityWord(stb);
   const stabTxt = stb.loss != null ? tr('потери {0}%', String(stb.loss).replace('.', DEC)) + (stb.jitter != null ? tr(' · джиттер {0}', String(stb.jitter).replace('.', DEC)) : '') : '';
-  set('ping', net.ping != null ? net.ping + unit(tr('мс')) : '—',
-    net.ping != null ? (stabTxt || qualityWord(net.ping) + (avg != null ? tr(' · средний ') + avg : '')) : tr('нет ответа'),
+  set('ping', net.ping != null ? net.ping + unit(tr('мс')) : st == null ? SK : '—',
+    net.ping != null ? (stabTxt || qualityWord(net.ping) + (avg != null ? tr(' · средний ') + avg : '')) : st == null ? '' : tr('нет ответа'),
     net.ping == null ? (st === false ? 'bad' : '') : net.ping > 250 || sw.cls === 'bad' ? 'warn' : sw.cls === 'warn' ? 'warn' : '');
   spark($('#t-ping-c'), [{ pts: net.samples.slice(-60), color: accent }]);
 
@@ -187,9 +188,9 @@ export function render() {
 
   // где поломка
   const r = diag.result;
-  if (diag.running && !r) set('diag', tr('Проверяю…'), tr('роутер, интернет, сервисы'));
-  else if (r) set('diag', r.verdict.short, r.verdict.title.replace(/^\S+\s/, ''), r.verdict.cls === 'good' ? '' : r.verdict.cls);
-  else set('diag', '—', tr('нажми, чтобы проверить'));
+  // до первой проверки (она идёт сама через несколько секунд после запуска) — заглушка
+  if (!r) set('diag', SK, diag.running ? tr('роутер, интернет, сервисы') : tr('нажми, чтобы проверить'));
+  else set('diag', r.verdict.short, r.verdict.title.replace(/^\S+\s/, ''), r.verdict.cls === 'good' ? '' : r.verdict.cls);
 
   // ИБП — только если подключён
   const us = upsSummary();
@@ -209,7 +210,7 @@ export function render() {
   if (ipInfo.ip) {
     const changed = ipInfo.changedAt && now - ipInfo.changedAt < 864e5 ? tr(' · сменился ') + fmtDurShort(now - ipInfo.changedAt) + tr(' назад') : '';
     set('ip', `<span class="ip-v${String(ipInfo.ip).includes(':') ? ' v6' : ''}">${esc(shownIp)}</span>`, (ipSub || (settings.hideIp ? tr('нажми, чтобы показать') : tr('нажми, чтобы скопировать'))) + changed);
-  } else set('ip', ipInfo.error ? tr('нет') : '…', ipInfo.error ? tr('не получилось узнать') : tr('узнаю адрес'));
+  } else set('ip', ipInfo.error ? tr('нет') : SK, ipInfo.error ? tr('не получилось узнать') : tr('узнаю адрес'));
 
   // пропадания за сутки
   const dn = downtime(net.log, now - 864e5, now);

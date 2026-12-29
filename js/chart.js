@@ -169,7 +169,8 @@ export function lineChart(canvas, pts, opt = {}) {
   if (opt.axis) {
     if (opt.axis._hh !== h) { opt.axis.style.height = h + 'px'; opt.axis._hh = h; }
     const fmt = opt.fmt || (v => Math.round(v));
-    setHTML(opt.axis, n ? ticks.map(t => `<span style="top:${t.y}px">${fmt(t.v)}</span>`).join('') : '');
+    const top = Math.max(0, ...ticks.map(t => t.v));
+    setHTML(opt.axis, n ? ticks.map(t => `<span style="top:${t.y}px">${fmt(t.v, top)}</span>`).join('') : '');
   }
   canvas.dataset.drawn = '1';
   // данные для подсказки при наведении

@@ -5,6 +5,7 @@ import { $, $$, esc, on, emit, toast, isMobile, isPcServer, OLD_SERVER_TEXT, DOW
 import { lineChart } from './chart.js';
 import { net, setPcProbe } from './net.js';
 import { tr, DEC, lang, LOCALE } from './i18n.js';
+import { icon, iconText } from './icons.js';
 
 const MAX = 300; // 5 минут при опросе раз в секунду
 export const pc = { on: false, stopped: false, rx: [], tx: [], last: null, fails: 0 };
@@ -79,7 +80,7 @@ function render() {
   setText($('#pcRx'), fmtMbit(rx));
   setText($('#pcTx'), fmtMbit(tx));
   const a = d.adapter;
-  setText($('#pcAdapter'), a ? (a.kind === 'wifi' ? '📶 ' : a.kind === 'ethernet' ? '🔌 ' : '') + a.name : tr('нет сети'));
+  setHTML($('#pcAdapter'), a ? (a.kind === 'wifi' ? icon('wifi') : a.kind === 'ethernet' ? icon('plug') : '') + esc(a.name) : tr('нет сети'));
 
   const cap = capacity();
   const bar = $('#pcLoadBar');
@@ -100,7 +101,7 @@ function render() {
     timeFmt: t => new Date(t).toLocaleTimeString(LOCALE),
     tip: i => `<b>${DOWN} ${fmtMbit(pc.rx[i].v)} · ${UP} ${fmtMbit(pc.tx[i] ? pc.tx[i].v : 0)}</b><span>${tr('Мбит/с ·')} ${new Date(pc.rx[i].t).toLocaleTimeString(LOCALE)}</span>`,
     extra: [{ pts: pc.tx, color: '#5aa9ff' }],
-    fmt: v => (v < 10 ? v.toFixed(1).replace('.', DEC) : Math.round(v)),
+    fmt: (v, top) => (top < 10 ? v.toFixed(1).replace('.', DEC) : String(Math.round(v))),
   });
 
   // плитки: Wi-Fi, пинг до роутера, скорость связи
@@ -127,7 +128,7 @@ function render() {
 
   // сколько памяти занимает сервер: при превышении лимита он перезапускается сам
   const mem = typeof d.mem === 'number' ? tr(' · память ') + d.mem + tr(' МБ') : '';
-  setText($('#pcServer'), pc.oldServer ? '⚠️ ' + OLD_SERVER_TEXT : tr('Сервер: ') + location.host + (d.sv ? tr(' · версия ') + d.sv : '') + mem);
+  setHTML($('#pcServer'), pc.oldServer ? iconText('⚠️ ' + OLD_SERVER_TEXT) : esc(tr('Сервер: ') + location.host + (d.sv ? tr(' · версия ') + d.sv : '') + mem));
 }
 
 function renderDown(text) {

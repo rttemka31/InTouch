@@ -3,6 +3,7 @@
 import { $, esc, on, emit, toast, isPcServer, isMobile, fmtDurShort, apiGet, errText } from './util.js';
 import { net, stability } from './net.js';
 import { tr, DEC } from './i18n.js';
+import { icon, iconText } from './icons.js';
 
 // Сайты для проверки. Достаточно любого ответа сервера, поэтому берём маленький favicon.
 const SERVICES = [
@@ -90,8 +91,8 @@ export async function run(manual = false) {
   if (manual) toast(r.verdict.title);
 }
 
-function node(label, icon, state, sub) {
-  return `<div class="dg-node ${state}"><div class="dg-i">${icon}</div><div class="dg-l">${label}</div><div class="dg-s">${sub || ''}</div></div>`;
+function node(label, ic, state, sub) {
+  return `<div class="dg-node ${state}"><div class="dg-i">${icon(ic)}</div><div class="dg-l">${label}</div><div class="dg-s">${sub || ''}</div></div>`;
 }
 
 export function render() {
@@ -114,13 +115,13 @@ export function render() {
   const dnsState = pcd ? (pcd.dnsOk ? 'good' : 'bad') : (okCount ? 'good' : 'unknown');
   const svcState = okCount === r.services.length ? 'good' : okCount ? 'warn' : 'bad';
   box.innerHTML =
-    `<div class="dg-verdict ${v.cls}"><b>${esc(v.title)}</b><span>${esc(v.tip)}</span></div>` +
+    `<div class="dg-verdict ${v.cls}"><b>${iconText(v.title)}</b><span>${esc(v.tip)}</span></div>` +
     '<div class="dg-chain">' +
-      node(isMobile ? tr('Телефон') : tr('ПК'), isMobile ? '📱' : '💻', r.online ? 'good' : 'bad', r.online ? tr('в сети') : tr('нет сети')) +
-      node(tr('Роутер'), '🏠', r.online ? gwState : 'unknown', gwSub) +
-      node(tr('Интернет'), '🌐', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + tr(' мс') : '') +
-      node('DNS', '🔤', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + tr(' мс') : '') +
-      node(tr('Сервисы'), '🧩', r.online ? svcState : 'unknown', tr('{0} из {1}', okCount, r.services.length)) +
+      node(isMobile ? tr('Телефон') : tr('ПК'), isMobile ? 'phone' : 'laptop', r.online ? 'good' : 'bad', r.online ? tr('в сети') : tr('нет сети')) +
+      node(tr('Роутер'), 'router', r.online ? gwState : 'unknown', gwSub) +
+      node(tr('Интернет'), 'globe', r.online ? inetState : 'unknown', pcd && pcd.inet && pcd.inet.avg != null ? pcd.inet.avg + tr(' мс') : '') +
+      node('DNS', 'server', r.online ? dnsState : 'unknown', pcd && pcd.dnsMs != null ? pcd.dnsMs + tr(' мс') : '') +
+      node(tr('Сервисы'), 'grid', r.online ? svcState : 'unknown', tr('{0} из {1}', okCount, r.services.length)) +
     '</div>' +
     '<div class="dg-svc">' + r.services.map(s =>
       `<div class="dg-chip ${s.ms == null ? 'bad' : s.ms > 1500 ? 'warn' : 'good'}"><i></i>${esc(s.name)}<small>${s.ms == null ? tr('нет§svc') : s.ms + tr(' мс')}</small></div>`).join('') +

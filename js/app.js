@@ -1,7 +1,7 @@
 // Точка входа: вкладки, настройки, установка, резервная копия.
 import {
   $, $$, settings, saveSettings, emit, on, touchSeen, unlockAudio, alertUser, askNotify,
-  toast, allData, save, load, remove, isMobile, isPcServer, resetCssVars,
+  toast, allData, save, load, remove, isMobile, isPcServer, resetCssVars, paintStatusBar,
 } from './util.js';
 import * as net from './net.js';
 import * as power from './power.js';
@@ -17,8 +17,9 @@ import * as ip from './ip.js';
 import * as layout from './layout.js';
 import { tr, DEC, lang, setLang, translatePage } from './i18n.js';
 import * as motion from './motion.js';
+import { iconText } from './icons.js';
 
-const VERSION = '1.10.2'; // должна совпадать с version.json
+const VERSION = '1.11.0'; // должна совпадать с version.json
 // Самая свежая версия на сайте (на телефоне это тот же файл, на компьютере — нет)
 // репозиторий переименован из Test в InTouch — сайт теперь по новому адресу
 const REMOTE_VERSION = 'https://rttemka31.github.io/InTouch/version.json';
@@ -101,7 +102,7 @@ async function checkUpdate(force = false) {
     const info = await r.json();
     if (!info.v || !newer(info.v, VERSION)) return 'same';
     if (!force && info.v === updateDismissed) return 'new';
-    $('#updTitle').textContent = tr('🎉 Вышло обновление ') + info.v;
+    $('#updTitle').innerHTML = iconText(tr('🎉 Вышло обновление ') + info.v);
     $('#updNotes').textContent = info['notes_' + lang] || info.notes || '';
     $('#updateBar').hidden = false;
     $('#updateBar').dataset.v = info.v;
@@ -140,11 +141,11 @@ async function autoUpdateCheck() {
 async function manualUpdateCheck() {
   const btn = $('#updCheck');
   btn.disabled = true;
-  btn.textContent = tr('🔄 Проверяю…');
-  const res = isPcServer ? await pcUpdate(text => { btn.textContent = '🔄 ' + text; }, true) : await checkUpdate(true);
+  btn.innerHTML = iconText(tr('🔄 Проверяю…'));
+  const res = isPcServer ? await pcUpdate(text => { btn.innerHTML = iconText('🔄 ' + text); }, true) : await checkUpdate(true);
   if (isPcServer) showUpdateLog();
   btn.disabled = false;
-  btn.textContent = tr('🔄 Проверить обновления');
+  btn.innerHTML = iconText(tr('🔄 Проверить обновления'));
   if (res === 'same') toast(tr('У тебя последняя версия ') + VERSION + ' 👍');
   else if (res === 'error') toast(tr('Не получилось проверить. Нет интернета или сервер выключен.'));
 }
@@ -188,8 +189,7 @@ function applyTheme() {
   if (settings.theme === 'auto') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', settings.theme);
   $$('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === settings.theme));
-  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  $('meta[name="theme-color"]').setAttribute('content', dark ? '#0e1116' : '#f3f1ec');
+  paintStatusBar();
 }
 
 // ---------- настройки ----------

@@ -1,5 +1,6 @@
 // Общие помощники: хранилище, форматирование, уведомления, звук.
 import { tr, DEC } from './i18n.js';
+import { iconText } from './icons.js';
 
 const PREFIX = 'sv.';
 
@@ -163,7 +164,7 @@ let toastTimer;
 export function toast(msg, ms = 3000) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = msg;
+  el.innerHTML = iconText(msg);
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
@@ -255,6 +256,24 @@ export function cssVar(name) {
 export function resetCssVars() { cssCache.clear(); paintGen++; }
 
 // Пишем в страницу, только если значение изменилось: меньше перерасчётов и перерисовок.
+// Нет света или интернета — шапка слегка краснеет, а на Android вместе с ней и полоска состояния
+const alarms = new Set();
+export function setAlarm(kind, on) {
+  if (alarms.has(kind) === !!on) return;
+  if (on) alarms.add(kind); else alarms.delete(kind);
+  const top = document.querySelector('.top');
+  if (top) top.classList.toggle('alarm', alarms.size > 0);
+  paintStatusBar();
+}
+export function paintStatusBar() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const t = document.documentElement.getAttribute('data-theme');
+  const dark = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
+  // те же цвета, что у шапки: фон и фон с 12% красного
+  meta.setAttribute('content', alarms.size ? (dark ? '#2b1a1f' : '#efdcd7') : (dark ? '#0e1116' : '#f3f1ec'));
+}
+
 export function setText(el, v) { if (el && el.textContent !== v) el.textContent = v; }
 export function setHTML(el, h) { if (el && el._h !== h) { el.innerHTML = h; el._h = h; } }
 export function setCls(el, c) { if (el && el.className !== c) el.className = c; }

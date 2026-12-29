@@ -6,6 +6,7 @@ import {
 } from './util.js';
 import { officialIntervals } from './official.js';
 import { tr, DEC } from './i18n.js';
+import { emptyState } from './icons.js';
 
 const HHMM = /^\d{1,2}:\d{2}/;
 // записи без времени или с непонятным режимом (испорченная копия) пропускаем
@@ -166,7 +167,7 @@ function renderList() {
       const d = describe(en);
       return `<li><div class="l-main"><div class="l-val">${esc(d.t)}</div><div class="l-sub">${esc(d.when)}</div></div><button class="x" data-del="${esc(en.id)}" aria-label="${tr('Удалить')}">×</button></li>`;
     }).join('')
-    : tr('<li class="empty">Пока ничего не добавлено</li>');
+    : emptyState('calendar', tr('Пока ничего не добавлено'), tr('Впиши время отключений, и я заранее напомню всё зарядить.'));
 }
 
 function renderDays() {

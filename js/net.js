@@ -1,10 +1,11 @@
 // Раздел «Сеть»: есть ли интернет, пинг, скорость, журнал пропаданий.
 import {
   $, load, save, settings, saveSettings, on, emit, DOWN, UP, fmtDur, fmtDurShort, fmtDayTime, fmtTime, fmtSpeed, esc,
-  alertUser, prevSeen, toast, setText, setCls, setHTML,
+  alertUser, prevSeen, toast, setText, setCls, setHTML, setAlarm,
 } from './util.js';
 import { lineChart } from './chart.js';
 import { tr, DEC } from './i18n.js';
+import { iconText, emptyState, SKELETON as SK } from './icons.js';
 
 const TARGETS = [
   'https://www.gstatic.com/generate_204',
@@ -309,18 +310,23 @@ export function render() {
   const st = net.online;
   // точка в шапке видна всегда
   const pill = $('#pillNet');
-  setCls(pill.querySelector('.dot'), 'dot ' + (st === true ? (net.ping > 250 ? 'warn' : 'good') : st === false ? 'bad' : ''));
+  // сеть есть, но плохая (долгий пинг, потери, скачки) — жёлтый; нет сети — красный
+  const stb = stability();
+  const weak = net.ping > 250 || (stb.loss != null && stb.loss >= 5) || (stb.jitter != null && stb.jitter > 30);
+  const lvl = st === true ? (weak ? 'warn' : 'good') : st === false ? 'bad' : '';
+  setCls(pill.querySelector('.dot'), 'dot ' + lvl);
+  setAlarm('net', st === false);
   setText(pill.querySelector('span'), st == null ? tr('Сеть…') : st ? (net.ping != null ? net.ping + tr(' мс') : tr('Онлайн')) : tr('Нет сети'));
   // всё остальное — только когда раздел открыт
   if (!$('#tab-net').classList.contains('active')) return;
-  if (hero._st !== st) { hero.classList.toggle('good', st === true); hero.classList.toggle('bad', st === false); hero._st = st; }
-  setCls($('#netDot'), 'big-dot ' + (st === true ? 'good' : st === false ? 'bad' : ''));
+  if (hero._st !== lvl) { ['good', 'warn', 'bad'].forEach(c => hero.classList.toggle(c, lvl === c)); hero._st = lvl; }
+  setCls($('#netDot'), 'big-dot ' + lvl);
   setText($('#netTitle'), st == null ? tr('Проверяю…') : st ? tr('Интернет есть') : tr('Нет интернета'));
   setText($('#netSub'), st == null ? '' : (st ? tr('работает уже ') : tr('не работает уже ')) + fmtDur(Date.now() - net.since));
-  setText($('#netPing'), net.ping != null ? String(net.ping) : '—');
-  const stb = stability();
-  setText($('#netJit'), stb.jitter != null ? String(stb.jitter).replace('.', DEC) : '—');
-  setText($('#netLoss'), stb.loss != null ? String(stb.loss).replace('.', DEC) + '%' : '—');
+  const dash = st == null ? SK : '—';
+  setHTML($('#netPing'), net.ping != null ? String(net.ping) : dash);
+  setHTML($('#netJit'), stb.jitter != null ? String(stb.jitter).replace('.', DEC) : dash);
+  setHTML($('#netLoss'), stb.loss != null ? String(stb.loss).replace('.', DEC) + '%' : dash);
   setCls($('#netLoss'), 'kpi-v ' + stabilityWord(stb).cls);
   const ci = connInfo();
   setText($('#netType'), ci.type);
@@ -328,7 +334,7 @@ export function render() {
   let qText = st ? quality(net.ping) : '';
   if (st && stb.loss != null && stb.loss >= 5) qText = tr('🔴 Нестабильно: теряется {0}% пакетов — звонки и игры будут прерываться', String(stb.loss).replace('.', DEC));
   else if (st && stb.jitter != null && stb.jitter > 30) qText = tr('🟡 Пинг скачет (джиттер {0} мс) — в играх возможны лаги', String(stb.jitter).replace('.', DEC));
-  setText($('#netQuality'), st ? qText : st === false ? tr('Проверяю каждые ') + settings.netInterval + tr(' с. Как только сеть вернётся, дам знать.') : '');
+  setHTML($('#netQuality'), st ? iconText(qText) : st === false ? tr('Проверяю каждые ') + settings.netInterval + tr(' с. Как только сеть вернётся, дам знать.') : '');
 
   const lastT = net.samples.length ? net.samples[net.samples.length - 1].t : 0;
   if (lastT !== drawnT) {
@@ -359,7 +365,7 @@ function renderLog() {
       `<div class="l-sub">${r.e ? tr('интернета не было') : tr('интернета нет до сих пор')}${r.a ? tr(', время примерное') : ''}</div></div>` +
       `<div class="l-val">${fmtDur(dur)}</div></li>`;
   };
-  setHTML($('#netLog'), items.length ? items.slice(0, 5).map(li).join('') : tr('<li class="empty">Пропаданий пока не было 👍</li>'));
+  setHTML($('#netLog'), items.length ? items.slice(0, 5).map(li).join('') : emptyState('check-circle', tr('Пропаданий пока не было'), tr('Я проверяю интернет сам и запишу сюда каждое пропадание.'), 'good'));
   if ($('#netMore').hidden !== (items.length <= 5)) $('#netMore').hidden = items.length <= 5;
   if (items.length > 5 && $('#netMore').open) setHTML($('#netLogAll'), items.slice(5).map(li).join(''));
 }
@@ -368,7 +374,7 @@ function renderSpeeds() {
   const list = $('#spHistory');
   list.innerHTML = net.speeds.map(s =>
     `<li><span class="l-sub">${esc(fmtDayTime(s.t))}${s.a ? tr(' · авто') : ''}</span><span class="l-val">${DOWN} ${fmtSpeed(s.d)} · ${UP} ${s.u != null ? fmtSpeed(s.u) : '—'} ${tr('Мбит/с')}</span></li>`,
-  ).join('') || tr('<li class="empty">Замеров пока не было</li>');
+  ).join('') || emptyState('gauge', tr('Замеров пока не было'), tr('Нажми «Измерить скорость» — результат появится здесь.'));
   if (net.speeds[0]) {
     $('#spDown').textContent = fmtSpeed(net.speeds[0].d);
     $('#spUp').textContent = net.speeds[0].u != null ? fmtSpeed(net.speeds[0].u) : '—';

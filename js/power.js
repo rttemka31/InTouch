@@ -1,11 +1,12 @@
 // Раздел «Свет»: отслеживаем свет по зарядке телефона, журнал, напряжение, режим монитора.
 import {
   $, load, save, settings, on, emit, fmtDur, fmtDurShort, fmtClock, fmtDayTime, fmtTime, esc,
-  alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid, isMobile, setText, setHTML, setCls, setBar,
+  alertUser, prevSeen, toast, dayStart, WEEKDAYS, uid, isMobile, setText, setHTML, setCls, setBar, setAlarm,
 } from './util.js';
 import { lineChart } from './chart.js';
 import { downtime, net } from './net.js';
 import { tr, DEC } from './i18n.js';
+import { icon as ic, iconText, emptyState } from './icons.js';
 
 export const power = {
   supported: null,
@@ -162,7 +163,7 @@ function renderUps() {
   const bar = $('#upsBar');
   setBar(bar, Math.max(2, Math.min(100, u.pct)) / 100);
   setCls(bar, u.pct <= 25 ? 'high' : u.onBattery ? 'mid' : '');
-  setText($('#upsState'), u.onBattery ? tr('⚡ Света нет — компьютер работает от батареи ИБП') : tr('🔌 ИБП работает от сети'));
+  setHTML($('#upsState'), iconText(u.onBattery ? tr('⚡ Света нет — компьютер работает от батареи ИБП') : tr('🔌 ИБП работает от сети')));
   setText($('#upsRun'), u.runtime ? tr('Заряда хватит примерно на ') + fmtDur(u.runtime * 60e3) : (u.onBattery ? tr('Время работы ИБП не сообщает') : ''));
 }
 
@@ -185,6 +186,7 @@ export function render() {
   // значок в шапке виден в любом разделе
   const pill = $('#pillPower');
   setCls(pill.querySelector('.dot'), 'dot ' + (off ? 'bad' : st === 'on' ? 'good' : ''));
+  setAlarm('power', off);
   setText(pill.querySelector('span'), off ? tr('Нет {0}', fmtClock(now - open.s)) : st === 'on' ? tr('Свет есть') : tr('Не на зарядке'));
   if (!$('#monitor').hidden) renderMonitor();
   if (!$('#tab-power').classList.contains('active')) return;
@@ -199,31 +201,31 @@ export function render() {
   const icon = $('#powIcon'), title = $('#powTitle'), sub = $('#powSub'), timer = $('#powTimer');
   let actions = '';
   if (off) {
-    setText(icon, '🕯️');
+    setHTML(icon, ic('bulb-off'));
     setText(title, tr('Света нет'));
     setText(sub, tr('с {0}', fmtDayTime(open.s)) + (open.a ? tr(' (примерно)') : '') + (open.m ? tr(', отмечено вручную') : ''));
     if (timer.hidden) timer.hidden = false;
     setText(timer, fmtClock(now - open.s));
     if (!open.m) actions += `<button class="btn ghost small" data-act="notOutage">${isMobile ? tr('Это я снял(а) телефон с зарядки') : tr('Это я отключил(а) зарядку')}</button>`;
-    else actions += tr('<button class="btn small" data-act="manOn">💡 Свет дали</button>');
+    else actions += `<button class="btn small" data-act="manOn">${ic('bulb')}${tr('Свет дали')}</button>`;
   } else if (st === 'on') {
-    setText(icon, '💡');
+    setHTML(icon, ic('bulb'));
     setText(title, tr('Свет есть'));
     const d = device();
     setText(sub, (d === 'pc' ? tr('Компьютер работает от сети') : DEV[d] + tr(' заряжается от сети')) + tr(', уже ') + fmtDur(now - (power.mon.since || now)));
     if (!timer.hidden) timer.hidden = true;
   } else if (power.supported === false) {
-    setText(icon, '❔');
+    setHTML(icon, ic('help'));
     setText(title, tr('Нет данных о зарядке'));
     setText(sub, tr('Этот браузер их не даёт. Открой приложение в Google Chrome или отмечай свет вручную.'));
     if (!timer.hidden) timer.hidden = true;
   } else if (power.supported == null) {
-    setText(icon, '⏳');
+    setHTML(icon, ic('hourglass'));
     setText(title, tr('Проверяю зарядку…'));
     setText(sub, '');
     if (!timer.hidden) timer.hidden = true;
   } else {
-    setText(icon, '🔌');
+    setHTML(icon, ic('plug'));
     setText(title, isMobile ? tr('Поставь телефон на зарядку') : tr('Подключи ноутбук к розетке'));
     setText(sub, tr('Тогда я замечу, когда пропадёт свет.'));
     if (!timer.hidden) timer.hidden = true;
@@ -233,11 +235,11 @@ export function render() {
   const bat = $('#powBattery');
   if (power.level != null && device() !== 'pc') {
     const pct = Math.round(power.level * 100);
-    let txt = '🔋 ' + pct + '% · ' + (power.charging ? tr('заряжается') : tr('не заряжается'));
+    let txt = pct + '% · ' + (power.charging ? tr('заряжается') : tr('не заряжается'));
     const b = power.battery;
     if (b && !b.charging && isFinite(b.dischargingTime) && b.dischargingTime > 0) txt += tr(' · хватит примерно на ') + fmtDur(b.dischargingTime * 1000);
-    setText(bat, txt);
-  } else setText(bat, '');
+    setHTML(bat, ic(power.charging ? 'plug' : 'battery') + txt);
+  } else setHTML(bat, '');
 
   renderStats();
   renderLog();
@@ -266,7 +268,7 @@ function renderStats() {
   const max = Math.max(3600e3, ...days.map(d => d.d));
   const html = days.map(d => {
     const dt = new Date(d.s);
-    const label = d.s === today ? tr('сег') : WEEKDAYS[dt.getDay()];
+    const label = WEEKDAYS[dt.getDay()];
     const tip = `${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}: ${d.d ? tr('без света ') + fmtDur(d.d) : tr('свет был весь день')}`;
     return `<div class="bar${d.s === today ? ' today' : ''}" title="${tip}"><b>${shortDur(d.d)}</b><i class="${d.d ? '' : 'zero'}" style="height:${Math.max(2, (d.d / max) * 80)}%"></i>` +
       `<small>${label}<br>${dt.getDate()}</small></div>`;
@@ -277,7 +279,15 @@ function renderStats() {
     bars.dataset.html = html;
     const sc = $('#powBarsScroll');
     if (!sc.dataset.scrolled) { sc.scrollLeft = sc.scrollWidth; if (sc.scrollWidth > sc.clientWidth) sc.dataset.scrolled = '1'; }
+    edges(sc);
   }
+}
+
+// у листаемых столбиков край, за которым есть ещё дни, мягко гаснет — обрезанный столбик не выглядит ошибкой
+function edges(sc) {
+  const max = sc.scrollWidth - sc.clientWidth;
+  sc.classList.toggle('more-l', sc.scrollLeft > 2);
+  sc.classList.toggle('more-r', sc.scrollLeft < max - 2);
 }
 
 function renderLog() {
@@ -286,7 +296,7 @@ function renderLog() {
   const li = r => `<li><div class="l-main"><div>${r.a ? '≈ ' : ''}${esc(fmtDayTime(r.s))}${r.e ? ' – ' + fmtTime(r.e) : ''}</div>` +
     `<div class="l-sub">${r.e ? tr('света не было') : tr('света нет сейчас')}${r.m ? tr(', вручную') : ''}${r.a ? tr(', время примерное') : ''}</div></div>` +
     `<div class="l-val">${fmtDur((r.e ?? now) - r.s)}</div><button class="x" data-del="${esc(r.id || r.s)}" aria-label="${tr('Удалить')}">×</button></li>`;
-  setHTML($('#powLog'), items.length ? items.slice(0, 5).map(li).join('') : tr('<li class="empty">Отключений пока не записано</li>'));
+  setHTML($('#powLog'), items.length ? items.slice(0, 5).map(li).join('') : emptyState('bulb', tr('Отключений пока не записано'), isMobile ? tr('Держи телефон на зарядке — я замечу, когда пропадёт свет.') : tr('Держи ноутбук на зарядке — я замечу, когда пропадёт свет.')));
   if ($('#powMore').hidden !== (items.length <= 5)) $('#powMore').hidden = items.length <= 5;
   if (items.length > 5 && $('#powMore').open) setHTML($('#powLogAll'), items.slice(5).map(li).join(''));
 }
@@ -401,18 +411,20 @@ function renderMonitor() {
   const st = $('#monState');
   if (power.mon.state === 'off' && open) {
     setCls(st, 'mon-state off');
-    setText(st, tr('🕯️ Света нет ') + fmtClock(Date.now() - open.s));
+    setHTML(st, iconText(tr('🕯️ Света нет ') + fmtClock(Date.now() - open.s)));
   } else if (power.mon.state === 'on') {
     setCls(st, 'mon-state on');
-    setText(st, tr('💡 Свет есть'));
+    setHTML(st, iconText(tr('💡 Свет есть')));
   } else {
     setCls(st, 'mon-state');
-    setText(st, '🔌 ' + DEV[device()] + tr(' не на зарядке'));
+    setHTML(st, iconText('🔌 ' + DEV[device()] + tr(' не на зарядке')));
   }
-  setText($('#monNet'), net.online == null ? '' : net.online ? tr('📶 Интернет есть') + (net.ping != null ? ', ' + net.ping + tr(' мс') : '') : tr('📵 Нет интернета'));
+  setHTML($('#monNet'), iconText(net.online == null ? '' : net.online ? tr('📶 Интернет есть') + (net.ping != null ? ', ' + net.ping + tr(' мс') : '') : tr('📵 Нет интернета')));
 }
 
 export function init() {
+  const sc = $('#powBarsScroll');
+  sc.addEventListener('scroll', () => edges(sc), { passive: true });
   $('#monitorBtn').addEventListener('click', enterMonitor);
   $('#monitor').addEventListener('click', () => {
     const t = Date.now();

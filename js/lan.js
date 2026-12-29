@@ -3,6 +3,7 @@
 import { $, esc, on, toast, isPcServer, fmtDurShort, apiGet, errText } from './util.js';
 import { isClosed } from './layout.js';
 import { tr, DEC } from './i18n.js';
+import { icon } from './icons.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -13,16 +14,16 @@ const randomMac = mac => /^[0-9a-f]([26ae])/i.test(String(mac).replace(/[^0-9a-f
 
 function kind(d) {
   const n = (d.name || '').toLowerCase();
-  if (d.gateway) return { icon: '🌐', label: tr('Роутер') };
-  if (d.me) return { icon: '💻', label: tr('Этот компьютер') };
-  if (/iphone|ipad|android|galaxy|redmi|xiaomi|pixel|huawei|honor|oneplus|poco|realme|phone|oppo|vivo|nokia/.test(n)) return { icon: '📱', label: tr('Телефон') };
-  if (/tv|bravia|chromecast|roku|firetv|fire-tv|webos|tizen|smarttv/.test(n)) return { icon: '📺', label: tr('Телевизор') };
-  if (/playstation|ps4|ps5|xbox|nintendo|switch/.test(n)) return { icon: '🎮', label: tr('Приставка') };
-  if (/print|epson|canon|brother|laserjet|^hp[-_]/.test(n)) return { icon: '🖨️', label: tr('Принтер') };
-  if (/cam|camera|doorbell|ipc/.test(n)) return { icon: '📷', label: tr('Камера') };
-  if (/desktop|laptop|notebook|macbook|imac|^pc[-_]|^win/.test(n)) return { icon: '💻', label: tr('Компьютер') };
-  if (randomMac(d.mac)) return { icon: '📱', label: tr('Телефон или планшет') };
-  return { icon: '❔', label: tr('Устройство') };
+  if (d.gateway) return { icon: 'router', label: tr('Роутер') };
+  if (d.me) return { icon: 'laptop', label: tr('Этот компьютер') };
+  if (/iphone|ipad|android|galaxy|redmi|xiaomi|pixel|huawei|honor|oneplus|poco|realme|phone|oppo|vivo|nokia/.test(n)) return { icon: 'phone', label: tr('Телефон') };
+  if (/tv|bravia|chromecast|roku|firetv|fire-tv|webos|tizen|smarttv/.test(n)) return { icon: 'tv', label: tr('Телевизор') };
+  if (/playstation|ps4|ps5|xbox|nintendo|switch/.test(n)) return { icon: 'gamepad', label: tr('Приставка') };
+  if (/print|epson|canon|brother|laserjet|^hp[-_]/.test(n)) return { icon: 'printer', label: tr('Принтер') };
+  if (/cam|camera|doorbell|ipc/.test(n)) return { icon: 'camera', label: tr('Камера') };
+  if (/desktop|laptop|notebook|macbook|imac|^pc[-_]|^win/.test(n)) return { icon: 'laptop', label: tr('Компьютер') };
+  if (randomMac(d.mac)) return { icon: 'phone', label: tr('Телефон или планшет') };
+  return { icon: 'help', label: tr('Устройство') };
 }
 
 const shortName = n => (n ? String(n).split('.')[0] : '');
@@ -70,7 +71,7 @@ function renderDevices() {
     const k = kind(d);
     const name = d.me ? tr('Этот компьютер') : shortName(d.name) || k.label;
     const sub = [d.ip, k.label !== name ? k.label : '', fmtMac(d.mac)].filter(Boolean).join(' · ');
-    return `<li><div class="dv-i">${k.icon}</div><div class="l-main"><div>${esc(name)}</div><div class="l-sub">${esc(sub)}</div></div>` +
+    return `<li><div class="dv-i">${icon(k.icon)}</div><div class="l-main"><div>${esc(name)}</div><div class="l-sub">${esc(sub)}</div></div>` +
       `<div class="dv-st ${d.online ? 'on' : ''}">${d.online ? (d.rtt != null ? d.rtt + tr(' мс') : tr('в сети')) : tr('был недавно')}</div></li>`;
   }).join('');
   $('#lanTime').textContent = lan.at ? tr('Обновлено ') + fmtDurShort(Date.now() - lan.at) + tr(' назад') : '';
@@ -170,7 +171,7 @@ function renderWifi() {
     `<div class="tl-label">${tr('2,4 ГГц — сколько сетей на каждом канале')}</div><div class="chbars">${bars24}</div>` +
     (list5 ? `<div class="tl-label">${tr('5 ГГц — занятые каналы')}</div><div class="ch5s">${list5}</div>` : '') +
     `<ul class="list compact">${a.all.slice(0, 15).map(x =>
-      `<li><div class="l-main"><div>${x.own ? '⭐ ' : ''}${esc(x.ssid || tr('Скрытая сеть'))}${x.own ? tr(' <span class="tag">твоя</span>') : ''}</div>` +
+      `<li><div class="l-main"><div>${x.own ? icon('star', 'own') : ''}${esc(x.ssid || tr('Скрытая сеть'))}${x.own ? tr(' <span class="tag">твоя</span>') : ''}</div>` +
       `<div class="l-sub">${tr('канал')} ${x.channel} · ${x.band} ${tr('ГГц')}</div></div><div class="sig"><i style="width:${x.signal}%"></i></div><span class="l-val">${x.signal}%</span></li>`).join('')}</ul>` +
     `<p class="hint">${tr('Всего рядом')} ${new Set(a.all.map(x => x.ssid + x.channel)).size} ${tr('точек доступа. Обновлено')} ${fmtDurShort(Date.now() - lan.wifiAt)} ${tr('назад.')}</p>`;
 }

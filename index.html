@@ -28,6 +28,67 @@
 </script>
 </head>
 <body>
+<!-- иконки интерфейса: <svg class="ic"><use href="#i-имя"/></svg>, рисунок 24×24 линией 2px -->
+<svg class="sprite" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 3.8l8.5 7.2"/><path d="M5.8 9.3v10.4a.8.8 0 0 0 .8.8h10.8a.8.8 0 0 0 .8-.8V9.3"/><path d="M10 20.5v-5.3h4v5.3"/></symbol>
+<symbol id="i-signal" viewBox="0 0 24 24"><path d="M5 19.5v-3.2M9.7 19.5v-6.4M14.3 19.5V9.9M19 19.5V6.7"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.8 9.2a13.2 13.2 0 0 1 18.4 0"/><path d="M5.9 12.6a8.8 8.8 0 0 1 12.2 0"/><path d="M9 16a4.4 4.4 0 0 1 6 0"/><circle cx="12" cy="19.4" r="1.15" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2.8 9.2a13.2 13.2 0 0 1 18.4 0"/><path d="M5.9 12.6a8.8 8.8 0 0 1 12.2 0"/><path d="M9 16a4.4 4.4 0 0 1 6 0"/><circle cx="12" cy="19.4" r="1.15" fill="currentColor" stroke="none"/><path d="M3.5 3.5l17 17"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9.2 17.6h5.6M10.2 20.8h3.6"/><path d="M12 3.2a5.9 5.9 0 0 0-3.5 10.7c.7.5 1 1.3 1 2.1v.6h5v-.6c0-.8.3-1.6 1-2.1A5.9 5.9 0 0 0 12 3.2z"/></symbol>
+<symbol id="i-bulb-off" viewBox="0 0 24 24"><path d="M9.2 17.6h5.6M10.2 20.8h3.6"/><path d="M12 3.2a5.9 5.9 0 0 0-3.5 10.7c.7.5 1 1.3 1 2.1v.6h5v-.6c0-.8.3-1.6 1-2.1A5.9 5.9 0 0 0 12 3.2z"/><path d="M3.8 3.8l16.4 16.4"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.6"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="17.4" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.4" r="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.3 7.5h9.4a4.6 4.6 0 0 1 4.5 5.6l-.9 3.9a2.3 2.3 0 0 1-3.9 1.1l-2.5-2.6h-3.8l-2.5 2.6a2.3 2.3 0 0 1-3.9-1.1l-.9-3.9a4.6 4.6 0 0 1 4.5-5.6z"/><path d="M7.7 10.6v3.4M6 12.3h3.4"/><circle cx="15.6" cy="11.2" r="1.05" fill="currentColor" stroke="none"/><circle cx="17.6" cy="13.4" r="1.05" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.21 5.34 L10.56 2.91 L13.44 2.91 L13.79 5.34 L15.45 6.02 L17.41 4.56 L19.44 6.59 L17.98 8.55 L18.66 10.21 L21.09 10.56 L21.09 13.44 L18.66 13.79 L17.98 15.45 L19.44 17.41 L17.41 19.44 L15.45 17.98 L13.79 18.66 L13.44 21.09 L10.56 21.09 L10.21 18.66 L8.55 17.98 L6.59 19.44 L4.56 17.41 L6.02 15.45 L5.34 13.79 L2.91 13.44 L2.91 10.56 L5.34 10.21 L6.02 8.55 L4.56 6.59 L6.59 4.56 L8.55 6.02Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M3.4 12h17.2"/><path d="M12 3.2c2.4 2.5 3.6 5.4 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.4-3.6-8.8S9.6 5.7 12 3.2z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15.5M6 13.6l6 6 6-6"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4.5M6 10.4l6-6 6 6"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7.5 16v-4.5M12 16V7M16.5 16v-6.5"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.6 17.6a8.6 8.6 0 1 1 14.8 0"/><path d="M12 13.6l3.8-4.2"/><circle cx="12" cy="13.8" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2.8 12.4h3.8l2.4-5.8 3.9 11.4 2.6-7.2 1.4 1.6h4.3"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.8" y="7.2" width="16.2" height="9.6" rx="2.3"/><path d="M21.4 10.6v2.8"/><path d="M6.4 10.4v3.2M9.6 10.4v3.2M12.8 10.4v3.2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.6" r="3.4"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.6 5.4a3.4 3.4 0 0 1 0 6.5"/><path d="M17.8 14.2a6.2 6.2 0 0 1 3.4 5.8"/></symbol>
+<symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11.4V21"/><path d="M8.7 6.3a4.6 4.6 0 0 0 0 6.6M15.3 6.3a4.6 4.6 0 0 1 0 6.6M5.6 3.5a8.8 8.8 0 0 0 0 12.2M18.4 3.5a8.8 8.8 0 0 1 0 12.2"/><circle cx="12" cy="9.6" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17.4l5.4-5.4 4 3.4 8-8.2"/><path d="M15.4 7.2h5v5"/></symbol>
+<symbol id="i-trend-down" viewBox="0 0 24 24"><path d="M3 6.6l5.4 5.4 4-3.4 8 8.2"/><path d="M15.4 16.8h5v-5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 7v5.2l3.4 2.1"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3.6 12.6a8.6 8.6 0 1 0 2.2-6.4"/><path d="M3.4 3.6v4.6H8"/><path d="M12 7.6V12l3 1.9"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.8 14.6A8.3 8.3 0 0 1 9.4 4.2a8.3 8.3 0 1 0 10.4 10.4z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.6" cy="6.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="4.6" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.2 2.8 5 13.4h6.6l-1 7.8 8.4-10.8h-6.6z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6.8 3h7.4l4.4 4.4v12.4a1.4 1.4 0 0 1-1.4 1.4H6.8a1.4 1.4 0 0 1-1.4-1.4V4.4A1.4 1.4 0 0 1 6.8 3z"/><path d="M14 3.2v4.4h4.4"/><path d="M8.8 12.6h6.4M8.8 16.4h4.4"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1.1-4.6L15.6 4.9a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.6 18.9z"/><path d="M13.6 6.9l3.5 3.5"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M8.2 12.3l2.6 2.6 5-5.2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10.2 12 14.7l4.5-4.5"/><path d="M4 15.4v2.9a2.2 2.2 0 0 0 2.2 2.2h11.6a2.2 2.2 0 0 0 2.2-2.2v-2.9"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.3 12 3.8l4.5 4.5"/><path d="M4 15.4v2.9a2.2 2.2 0 0 0 2.2 2.2h11.6a2.2 2.2 0 0 0 2.2-2.2v-2.9"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4.6" y="5" width="14.8" height="10.6" rx="1.6"/><path d="M2.6 19h18.8"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.6" y="2.6" width="10.8" height="18.8" rx="2.6"/><path d="M10.8 18.2h2.4"/></symbol>
+<symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 3.2a8.8 8.8 0 0 1 0 17.6z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.2 16.4V11a5.8 5.8 0 0 1 11.6 0v5.4l1.6 2H4.6z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5.4 3.6h10.4l4.6 4.6v10.6a1.6 1.6 0 0 1-1.6 1.6H5.4a1.6 1.6 0 0 1-1.6-1.6V5.2a1.6 1.6 0 0 1 1.6-1.6z"/><path d="M8 3.8v4.6h6.6V3.8M7.6 20.2v-6h8.8v6"/></symbol>
+<symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.6" ry="2.9"/><path d="M4.4 6v12c0 1.6 3.4 2.9 7.6 2.9s7.6-1.3 7.6-2.9V6"/><path d="M4.4 12c0 1.6 3.4 2.9 7.6 2.9s7.6-1.3 7.6-2.9"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M9.5 9.6a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="1.15" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.6"/><circle cx="12" cy="7.9" r="1.15" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.6c3-1 6-.7 9 1.3 3-2 6-2.3 9-1.3v13c-3-1-6-.7-9 1.3-3-2-6-2.3-9-1.3z"/><path d="M12 6.9v13"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.4-5.8-6.4-11a6.4 6.4 0 0 1 12.8 0c0 5.2-6.4 11-6.4 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.6 11A7.8 7.8 0 0 0 5.8 7L4.3 8.8"/><path d="M4 4.4v4.6h4.6"/><path d="M4.4 13a7.8 7.8 0 0 0 13.8 4l1.5-1.8"/><path d="M20 19.6V15h-4.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.4 4.4 2.9 17.6a1.8 1.8 0 0 0 1.6 2.7h15a1.8 1.8 0 0 0 1.6-2.7L13.6 4.4a1.8 1.8 0 0 0-3.2 0z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></symbol>
+<symbol id="i-router" viewBox="0 0 24 24"><rect x="3" y="12.6" width="18" height="7.6" rx="2.2"/><path d="M16.8 12.6V6.4"/><path d="M13.9 5.6a4.1 4.1 0 0 1 5.8 0"/><circle cx="7.2" cy="16.4" r="1.05" fill="currentColor" stroke="none"/><circle cx="10.6" cy="16.4" r="1.05" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect x="3.8" y="3.8" width="16.4" height="7" rx="2"/><rect x="3.8" y="13.2" width="16.4" height="7" rx="2"/><path d="M13.5 7.3h3.4M13.5 16.7h3.4"/><circle cx="7.6" cy="7.3" r="1.05" fill="currentColor" stroke="none"/><circle cx="7.6" cy="16.7" r="1.05" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.8" y="3.8" width="6.8" height="6.8" rx="1.8"/><rect x="13.4" y="3.8" width="6.8" height="6.8" rx="1.8"/><rect x="3.8" y="13.4" width="6.8" height="6.8" rx="1.8"/><rect x="13.4" y="13.4" width="6.8" height="6.8" rx="1.8"/></symbol>
+<symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6.5 3.4h11M6.5 20.6h11"/><path d="M7.8 3.4c0 4.2 4.2 5.6 4.2 8.6s-4.2 4.4-4.2 8.6M16.2 3.4c0 4.2-4.2 5.6-4.2 8.6s4.2 4.4 4.2 8.6"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v4.6M15 3v4.6"/><path d="M6.6 7.6h10.8v3a5.4 5.4 0 0 1-10.8 0z"/><path d="M12 16v5"/></symbol>
+<symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="12.4" rx="2.2"/><path d="M8.4 20.6h7.2"/></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 8.6V3.6h10v5"/><path d="M7 17.4H5a1.8 1.8 0 0 1-1.8-1.8v-5.2A1.8 1.8 0 0 1 5 8.6h14a1.8 1.8 0 0 1 1.8 1.8v5.2a1.8 1.8 0 0 1-1.8 1.8h-2"/><path d="M7 13.8h10v6.6H7z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.4 7.6h2.8l1.7-2.6h6.2l1.7 2.6h2.8a1.6 1.6 0 0 1 1.6 1.6v8.6a1.6 1.6 0 0 1-1.6 1.6H4.4a1.6 1.6 0 0 1-1.6-1.6V9.2a1.6 1.6 0 0 1 1.6-1.6z"/><circle cx="12" cy="13.2" r="3.4"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.7l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.2l1.8 5.2 5.2 1.8-5.2 1.8-1.8 5.2-1.8-5.2L4 10.2l5.2-1.8z"/><path d="M18.4 14.6v5.2M15.8 17.2H21"/></symbol>
+<symbol id="i-swipe" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M8.2 7.8 4 12l4.2 4.2M15.8 7.8 20 12l-4.2 4.2"/></symbol>
+<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.2" y="4.2" width="17.6" height="15.6" rx="2.6"/><path d="M9.4 4.2v15.6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 4.8 6v5.6c0 4.4 3 7.9 7.2 9.2 4.2-1.3 7.2-4.8 7.2-9.2V6z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+<symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/></symbol>
+</svg>
 <header class="top">
   <div class="brand"><img class="logo" src="icons/icon-192.png" alt="" width="30" height="30">InTouch</div>
   <div class="pills">
@@ -46,7 +107,7 @@
   <!-- ================= ГЛАВНАЯ ================= -->
   <section class="tab active" id="tab-home" aria-label="Главное">
     <div class="home-head" title="Нажми на плитку, чтобы открыть подробности">
-      <h2>🏠 Всё главное</h2>
+      <h2><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Всё главное</h2>
     </div>
     <div class="home-grid" id="homeGrid"></div>
   </section>
@@ -71,7 +132,7 @@
     </div>
 
     <div class="card pc" id="pcCard" hidden>
-      <div class="card-h"><h2>💻 Нагрузка на сеть</h2><span class="badge" id="pcAdapter"></span></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Нагрузка на сеть</h2><span class="badge" id="pcAdapter"></span></div>
       <div class="speed">
         <div class="speed-v"><span id="pcRx">0</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6v8.2M2.4 6.4 6 10l3.6-3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с скачивает</small></div>
         <div class="speed-v"><span id="pcTx">0</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4V2.2M2.4 5.6 6 2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с отдаёт</small></div>
@@ -94,12 +155,12 @@
     </div>
 
     <div class="card" id="diagCard">
-      <div class="card-h"><h2>🩺 Где поломка</h2><button class="btn small ghost" id="diagRun">Проверить</button></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Где поломка</h2><button class="btn small ghost" id="diagRun">Проверить</button></div>
       <div id="diagBody"></div>
     </div>
 
     <div class="card" id="pingCard">
-      <div class="card-h"><h2 title="График можно листать. Красное — интернета не было.">📈 Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
+      <div class="card-h"><h2 title="График можно листать. Красное — интернета не было."><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg>Пинг за последний час</h2><button class="btn small ghost" id="netCheckNow">Проверить</button></div>
       <div class="chart-box">
         <div class="chart-scroll"><canvas class="chart" id="pingChart" aria-label="График пинга"></canvas></div>
         <div class="chart-axis" id="pingAxis"></div>
@@ -107,13 +168,13 @@
     </div>
 
     <div class="card" id="hoursCard">
-      <div class="card-h"><h2 title="Зелёный — быстро, жёлтый — средне, красный — медленно. Красная точка — в этот час интернет пропадал.">🕐 Интернет по часам</h2></div>
+      <div class="card-h"><h2 title="Зелёный — быстро, жёлтый — средне, красный — медленно. Красная точка — в этот час интернет пропадал."><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Интернет по часам</h2></div>
       <div class="hbars" id="hourNetBars"></div>
       <p class="hint" id="hourNetText"></p>
     </div>
 
     <div class="card" id="speedCard">
-      <div class="card-h"><h2>🚀 Скорость</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>Скорость</h2></div>
       <div class="speed">
         <div class="speed-v"><span id="spDown">—</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6v8.2M2.4 6.4 6 10l3.6-3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с загрузка</small></div>
         <div class="speed-v"><span id="spUp">—</span><small><svg class="arr" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4V2.2M2.4 5.6 6 2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Мбит/с отдача</small></div>
@@ -134,7 +195,7 @@
     </div>
 
     <div class="card" id="outCard">
-      <div class="card-h"><h2>📵 Пропадания интернета</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-wifi-off"/></svg>Пропадания интернета</h2></div>
       <div class="stats" id="netStats"></div>
       <ul class="list" id="netLog"></ul>
       <details class="more" id="netMore" hidden>
@@ -144,13 +205,13 @@
     </div>
 
     <div class="card" id="lanCard" hidden>
-      <div class="card-h"><h2>👥 Кто в сети</h2><span class="badge" id="lanCount"></span><button class="btn small ghost" id="lanScan">Обновить</button></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Кто в сети</h2><span class="badge" id="lanCount"></span><button class="btn small ghost" id="lanScan">Обновить</button></div>
       <ul class="list" id="lanList"></ul>
       <p class="hint" id="lanTime"></p>
     </div>
 
     <div class="card" id="wifiCard" hidden>
-      <div class="card-h"><h2>📡 Соседские Wi-Fi сети</h2><button class="btn small ghost" id="wifiScan">Обновить</button></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>Соседские Wi-Fi сети</h2><button class="btn small ghost" id="wifiScan">Обновить</button></div>
       <div id="wifiBody"></div>
     </div>
   </section>
@@ -159,7 +220,7 @@
   <section class="tab" id="tab-power" aria-label="Свет и напряжение">
     <div class="card hero" id="powHero">
       <div class="hero-row">
-        <div class="big-icon" id="powIcon">💡</div>
+        <div class="big-icon" id="powIcon"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></div>
         <div>
           <div class="hero-title" id="powTitle">Проверяю зарядку…</div>
           <div class="hero-sub" id="powSub">&nbsp;</div>
@@ -171,38 +232,38 @@
     </div>
 
     <div class="card ups" id="upsCard" hidden>
-      <div class="card-h"><h2>🔋 ИБП</h2><span class="badge" id="upsName"></span></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg>ИБП</h2><span class="badge" id="upsName"></span></div>
       <div class="ups-row"><div class="ups-pct" id="upsPct">—</div><div class="ups-info"><div id="upsState"></div><div class="l-sub" id="upsRun"></div></div></div>
       <div class="load-bar"><i id="upsBar"></i></div>
     </div>
 
     <div class="card" id="monCard">
-      <div class="card-h"><h2>🌙 Режим монитора</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>Режим монитора</h2></div>
       <p class="hint first">Экран не гаснет, время отключений записывается точно.</p>
       <button class="btn wide" id="monitorBtn">Включить режим монитора</button>
       <details class="more">
         <summary>Отметить свет вручную</summary>
         <div class="btn-row">
-          <button class="btn ghost" id="manOff">🕯️ Свет пропал</button>
-          <button class="btn ghost" id="manOn">💡 Свет дали</button>
+          <button class="btn ghost" id="manOff"><svg class="ic" aria-hidden="true"><use href="#i-bulb-off"/></svg>Свет пропал</button>
+          <button class="btn ghost" id="manOn"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg>Свет дали</button>
         </div>
       </details>
     </div>
 
     <div class="card" id="barsCard">
-      <div class="card-h"><h2 title="Последние 30 дней, столбики можно листать">🕯️ Без света</h2></div>
+      <div class="card-h"><h2 title="Последние 30 дней, столбики можно листать"><svg class="ic" aria-hidden="true"><use href="#i-bulb-off"/></svg>Без света</h2></div>
       <div class="stats" id="powStats"></div>
       <div class="bars-scroll" id="powBarsScroll"><div class="bars" id="powBars"></div></div>
     </div>
 
     <div class="card" id="heatCard">
-      <div class="card-h"><h2>🕐 Когда пропадает свет</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Когда пропадает свет</h2></div>
       <div class="heatmap" id="hourPowerMap"></div>
       <p class="hint" id="hourPowerText"></p>
     </div>
 
     <div class="card" id="logCard">
-      <div class="card-h"><h2>📒 Журнал отключений</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Журнал отключений</h2></div>
       <ul class="list" id="powLog"></ul>
       <details class="more" id="powMore" hidden>
         <summary>Показать все</summary>
@@ -211,7 +272,7 @@
     </div>
 
     <details class="card fold" id="voltCard">
-      <summary><h2>⚡ Напряжение в сети</h2><span class="fold-sub" id="voltSummary">записи вручную</span></summary>
+      <summary><h2><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Напряжение в сети</h2><span class="fold-sub" id="voltSummary">записи вручную</span></summary>
       <p class="hint first" data-desk="Компьютер не мерит вольты. Вписывай показания с реле напряжения, ИБП или мультиметра.">Телефон не мерит вольты. Вписывай показания с реле напряжения или мультиметра.</p>
       <form class="inline-form" id="voltForm" autocomplete="off">
         <input type="text" inputmode="decimal" enterkeyhint="done" id="voltInput" placeholder="Например, 221" aria-label="Напряжение, вольт">
@@ -246,22 +307,22 @@
     </div>
 
     <div class="card" id="offCard">
-      <div class="card-h"><h2>📥 Официальный график</h2><span class="badge" id="offStatus"></span></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Официальный график</h2><span class="badge" id="offStatus"></span></div>
       <p class="hint first" id="offHint"></p>
       <div class="off-sel">
         <select id="offRegion" aria-label="Регион"><option value="">— выбери регион —</option></select>
         <select id="offGroup" aria-label="Очередь"><option value="">— очередь —</option></select>
       </div>
       <div class="off-today" id="offToday"></div>
-      <div class="btn-row">
-        <button class="btn ghost small" id="offDetect">📍 Определить регион</button>
-        <button class="btn ghost small" id="offRefresh">🔄 Обновить</button>
+      <div class="btn-row off-btns">
+        <button class="btn ghost small" id="offDetect"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Определить регион</button>
+        <button class="btn ghost small icon-btn" id="offRefresh" title="Обновить" aria-label="Обновить"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
       </div>
       <label class="switch" id="offNotifyRow" hidden><input type="checkbox" id="offNotify" checked><span>Сообщать, если график изменится</span></label>
     </div>
 
     <div class="card" id="schedCard">
-      <div class="card-h"><h2>✏️ Мой график</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>Мой график</h2></div>
       <ul class="list" id="schedList"></ul>
       <button class="btn wide" id="schedAddBtn">＋ Добавить отключение</button>
       <form id="schedForm" class="sched-form" autocomplete="off" hidden>
@@ -294,7 +355,7 @@
     </div>
 
     <div class="card" id="checkCard">
-      <div class="card-h"><h2>✅ Чек-лист перед отключением</h2><span class="badge" id="checkCount"></span></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg>Чек-лист перед отключением</h2><span class="badge" id="checkCount"></span></div>
       <ul class="checklist" id="checkList"></ul>
       <button class="btn ghost small reset-btn" id="checkReset" hidden>Снять все отметки</button>
       <form class="inline-form" id="checkForm" autocomplete="off">
@@ -341,7 +402,7 @@
 
     </div>
     <div class="game-right">
-    <div class="sub-row"><h3 class="sub-h">⚙️ Генераторы</h3>
+    <div class="sub-row"><h3 class="sub-h"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Генераторы</h3>
       <div class="seg buy-seg" id="gBuyMode" role="radiogroup" aria-label="Сколько покупать">
         <button data-q="1" class="on">×1</button><button data-q="10">×10</button><button data-q="max">Макс</button>
       </div>
@@ -358,20 +419,20 @@
   <!-- ================= НАСТРОЙКИ ================= -->
   <section class="tab" id="tab-more" aria-label="Настройки">
     <div class="card" id="installCard" hidden>
-      <div class="card-h"><h2 data-desk="📲 Установить как программу">📲 Установить на телефон</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span data-desk="Установить как программу">Установить на телефон</span></h2></div>
       <p class="hint first" data-desk="Приложение откроется в отдельном окне, как обычная программа.">Иконка появится на главном экране, работает без интернета.</p>
-      <button class="btn wide" id="installBtn">📲 Установить</button>
+      <button class="btn wide" id="installBtn"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Установить</button>
     </div>
 
     <div class="card" id="pcInstallCard" hidden>
-      <div class="card-h"><h2>💻 Для компьютера с Windows</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Для компьютера с Windows</h2></div>
       <p class="hint first">Скачай установщик и запусти один раз. На рабочем столе появится иконка InTouch, а в разделе «Сеть» — живая нагрузка на сеть компьютера, сигнал Wi-Fi и пинг до роутера.</p>
-      <a class="btn wide" id="pcInstallBtn" href="windows/install.bat" download="Установить InTouch.bat">⬇️ Скачать установщик</a>
+      <a class="btn wide" id="pcInstallBtn" href="windows/install.bat" download="Установить InTouch.bat"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Скачать установщик</a>
       <p class="hint">Если Windows покажет синее окно «Система Windows защитила ваш компьютер», нажми «Подробнее» → «Выполнить в любом случае».</p>
     </div>
 
     <div class="card" id="themeCard">
-      <div class="card-h"><h2>🎨 Оформление</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-contrast"/></svg>Оформление</h2></div>
       <div class="seg" id="themeSeg">
         <button data-theme="auto">Авто</button>
         <button data-theme="light">Светлая</button>
@@ -380,7 +441,7 @@
     </div>
 
     <div class="card" id="langCard">
-      <div class="card-h"><h2>🌐 Язык · Language</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>Язык · Language</h2></div>
       <div class="seg" id="langSeg">
         <button data-lang="ru">Русский</button>
         <button data-lang="uk">Українська</button>
@@ -389,7 +450,7 @@
     </div>
 
     <div class="card" id="signalCard">
-      <div class="card-h"><h2>🔔 Сигналы</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Сигналы</h2></div>
       <label class="switch"><input type="checkbox" id="optSound"><span>Звук</span></label>
       <label class="switch"><input type="checkbox" id="optVibro"><span>Вибрация</span></label>
       <label class="switch"><input type="checkbox" id="optNotif"><span data-desk="Уведомления Windows">Уведомления на телефоне</span></label>
@@ -398,7 +459,7 @@
     </div>
 
     <div class="card" id="netSetCard">
-      <div class="card-h"><h2>🌐 Интернет</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>Интернет</h2></div>
       <label class="switch"><input type="checkbox" id="optHideIp"><span>Скрывать IP-адрес на «Главной»</span></label>
       <label class="row-field">Проверять каждые
         <select id="optInterval">
@@ -411,7 +472,7 @@
     </div>
 
     <div class="card" id="voltSetCard">
-      <div class="card-h"><h2>⚡ Норма напряжения</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Норма напряжения</h2></div>
       <div class="time-row">
         <label>от <input type="number" inputmode="numeric" id="optVMin" min="100" max="240"> В</label>
         <label>до <input type="number" inputmode="numeric" id="optVMax" min="200" max="300"> В</label>
@@ -420,11 +481,11 @@
     </div>
 
     <div class="card" id="dataCard">
-      <div class="card-h"><h2>💾 Данные</h2></div>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-database"/></svg>Данные</h2></div>
       <p class="hint first" data-desk="Всё хранится только на этом компьютере. Иногда сохраняй копию, чтобы ничего не потерять.">Всё хранится только в этом телефоне. Иногда сохраняй копию, чтобы ничего не потерять.</p>
       <div class="btn-row">
-        <button class="btn ghost" id="exportBtn">💾 Сохранить копию</button>
-        <label class="btn ghost file-btn">📂 Загрузить<input type="file" id="importFile" accept="application/json,.json"></label>
+        <button class="btn ghost" id="exportBtn"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Сохранить копию</button>
+        <label class="btn ghost file-btn"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Загрузить<input type="file" id="importFile" accept="application/json,.json"></label>
       </div>
       <div class="btn-row">
         <button class="btn danger small" id="clearLogs">Очистить журналы</button>
@@ -432,16 +493,16 @@
     </div>
 
     <div class="card" id="helpCard">
-      <div class="card-h"><h2>❓ Помощь</h2></div>
-      <button class="btn ghost wide" id="helpBtn">👋 Как пользоваться</button>
-      <button class="btn ghost wide" id="updCheck">🔄 Проверить обновления</button>
+      <div class="card-h"><h2><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Помощь</h2></div>
+      <button class="btn ghost wide" id="helpBtn"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Как пользоваться</button>
+      <button class="btn ghost wide" id="updCheck"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Проверить обновления</button>
       <p class="hint" id="updLog"></p>
       <ul class="facts">
-        <li><b>✅ Интернет:</b> есть или нет, пинг, скорость, журнал.</li>
-        <li data-desk-html="&lt;b&gt;✅ Свет:&lt;/b&gt; по зарядке ноутбука или ИБП, если Windows его видит."><b>✅ Свет:</b> по зарядке, если телефон стоит в розетке.</li>
-        <li><b>⚠️ Напряжение:</b> только ручные записи.</li>
-        <li data-desk-html="&lt;b&gt;⚠️ В фоне:&lt;/b&gt; свёрнутое окно проверяет сеть реже, для точности держи его открытым."><b>⚠️ В фоне:</b> Android усыпляет свёрнутые сайты, для точности включай режим монитора.</li>
-        <li data-desk-html="&lt;b&gt;💻 Нагрузка на сеть&lt;/b&gt; и сигнал Wi-Fi — когда приложение открыто иконкой на рабочем столе."><b>❌ Уровень сигнала</b> Wi-Fi и сотовой сети браузеру недоступен.</li>
+        <li><svg class="ic good" aria-hidden="true"><use href="#i-check"/></svg><span><b>Интернет:</b> есть или нет, пинг, скорость, журнал.</span></li>
+        <li><svg class="ic good" aria-hidden="true"><use href="#i-check"/></svg><span data-desk-html="&lt;b&gt;Свет:&lt;/b&gt; по зарядке ноутбука или ИБП, если Windows его видит."><b>Свет:</b> по зарядке, если телефон стоит в розетке.</span></li>
+        <li><svg class="ic warn" aria-hidden="true"><use href="#i-alert"/></svg><span><b>Напряжение:</b> только ручные записи.</span></li>
+        <li><svg class="ic warn" aria-hidden="true"><use href="#i-alert"/></svg><span data-desk-html="&lt;b&gt;В фоне:&lt;/b&gt; свёрнутое окно проверяет сеть реже, для точности держи его открытым."><b>В фоне:</b> Android усыпляет свёрнутые сайты, для точности включай режим монитора.</span></li>
+        <li><svg class="ic bad mob" aria-hidden="true"><use href="#i-x-circle"/></svg><svg class="ic desk" aria-hidden="true"><use href="#i-laptop"/></svg><span data-desk-html="&lt;b&gt;Нагрузка на сеть&lt;/b&gt; и сигнал Wi-Fi — когда приложение открыто иконкой на рабочем столе."><b>Уровень сигнала</b> Wi-Fi и сотовой сети браузеру недоступен.</span></li>
       </ul>
       <p class="hint" id="version"></p>
     </div>
@@ -449,12 +510,12 @@
 </main>
 
 <nav class="tabs" aria-label="Разделы">
-  <button data-tab="home" class="on"><span>🏠</span>Главная</button>
-  <button data-tab="net"><span>📶</span>Сеть</button>
-  <button data-tab="power"><span>💡</span>Свет</button>
-  <button data-tab="plan"><span>🗓️</span>График</button>
-  <button data-tab="game"><span>🎮</span>Игра</button>
-  <button data-tab="more"><span>⚙️</span>Настройки</button>
+  <button data-tab="home" class="on"><span><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Главная</button>
+  <button data-tab="net"><span><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>Сеть</button>
+  <button data-tab="power"><span><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></span>Свет</button>
+  <button data-tab="plan"><span><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span>График</button>
+  <button data-tab="game"><span><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg></span>Игра</button>
+  <button data-tab="more"><span><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span>Настройки</button>
 </nav>
 
 <div class="monitor" id="monitor" hidden>
@@ -471,13 +532,13 @@
     <img class="w-logo" src="icons/icon-192.png" alt="" width="56" height="56">
     <h2 id="welcomeTitle">Привет! Вот что тут есть</h2>
     <ul class="w-list">
-      <li><span>🏠</span><div><b>Главная</b><br>Все главные цифры на одном экране: пинг, скорость, свет, график.</div></li>
-      <li><span>📶</span><div><b>Сеть</b><br><span data-desk="Интернет, пинг и живая нагрузка на сеть компьютера.">Сам проверяет интернет и пинг каждые несколько секунд.</span></div></li>
-      <li><span>💡</span><div><b>Свет</b><br><span data-desk="Ноутбук на зарядке? Я замечу, когда пропадёт свет.">Поставь телефон на зарядку, и я замечу, когда пропадёт свет.</span></div></li>
-      <li><span>🗓️</span><div><b>График</b><br>Впиши время отключений, и я напомню заранее.</div></li>
-      <li><span>🎮</span><div><b>Игра</b><br>Качай топливо и зажги свет во всём городе.</div></li>
+      <li><span><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><div><b>Главная</b><br>Все главные цифры на одном экране: пинг, скорость, свет, график.</div></li>
+      <li><span><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span><div><b>Сеть</b><br><span data-desk="Интернет, пинг и живая нагрузка на сеть компьютера.">Сам проверяет интернет и пинг каждые несколько секунд.</span></div></li>
+      <li><span><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></span><div><b>Свет</b><br><span data-desk="Ноутбук на зарядке? Я замечу, когда пропадёт свет.">Поставь телефон на зарядку, и я замечу, когда пропадёт свет.</span></div></li>
+      <li><span><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><div><b>График</b><br>Впиши время отключений, и я напомню заранее.</div></li>
+      <li><span><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg></span><div><b>Игра</b><br>Качай топливо и зажги свет во всём городе.</div></li>
     </ul>
-    <p class="w-tip" data-desk="📋 Разделы переключаются в меню слева">👆 Разделы можно листать свайпом влево и вправо</p>
+    <p class="w-tip"><svg class="ic mob" aria-hidden="true"><use href="#i-swipe"/></svg><svg class="ic desk" aria-hidden="true"><use href="#i-sidebar"/></svg><span data-desk="Разделы переключаются в меню слева">Разделы можно листать свайпом влево и вправо</span></p>
     <button class="btn wide" id="welcomeOk">Понятно, начнём</button>
   </div>
 </div>

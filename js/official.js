@@ -2,9 +2,10 @@
 // Источники — открытые копии графиков облэнерго, ДТЕК и YASNO, которые обновляются каждые ~5 минут:
 //   основной: github.com/chaichuk/UA-power-outages-monitor (18 регионов, шаг 30 минут),
 //   запасной: github.com/uapowerguardkit/outage-data-ua (Киев, Киевская обл., Днепр, Одесса).
-import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart, alertUser } from './util.js';
+import { $, load, save, on, emit, toast, fmtTime, fmtDay, esc, dayStart, alertUser, setHTML } from './util.js';
 import { getGeo } from './ip.js';
 import { tr, DEC, lang, LOCALE } from './i18n.js';
+import { icon } from './icons.js';
 
 const PRIMARY = 'https://raw.githubusercontent.com/chaichuk/UA-power-outages-monitor/main/artifacts/last-message.json';
 const FALLBACK_URL = id => `https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/${id}.json`;
@@ -278,7 +279,7 @@ function dayLine(label, d0) {
   if (mark) label += ` <i class="off-new">${mark.was ? tr('изменён') : tr('новый')}</i>`;
   // день есть в источнике (даже если отключений в нём нет)?
   const known = list.length || ((official.cache && official.cache.days) || []).some(x => Math.abs(x - d0) < 4 * 3600e3);
-  if (!list.length) return `<div><b>${label}:</b> ${known ? tr('отключений нет 🎉') : tr('график ещё не опубликован')}</div>`;
+  if (!list.length) return `<div><b>${label}:</b> ${known ? tr('отключений нет') + icon('check', 'good') : tr('график ещё не опубликован')}</div>`;
   return `<div><b>${label}:</b> ` + list.map(x => `<span class="${x.p ? 'maybe' : ''}">${fmtTime(x.s)}–${fmtTime(x.e)}${x.p ? '?' : ''}</span>`).join(', ') + '</div>';
 }
 
@@ -300,22 +301,25 @@ export function render() {
   const c = official.cache;
   const ready = region && group && c && c.region === region && c.group === group;
   const status = $('#offStatus');
-  if (official.busy) status.textContent = tr('загружаю…');
-  else if (ready) status.textContent = tr('обновлено ') + fmtTime(c.at);
-  else status.textContent = '';
+  // «обновлено 22:25» не помещалось рядом с заголовком на телефоне: в плашке только галочка и время
   const ch = ready && recentChange();
   status.classList.toggle('warn', !!ch && !official.busy);
-  if (ch && !official.busy) status.textContent = ch.days.some(x => x.was) ? tr('изменён в {0}', fmtTime(ch.at)) : tr('новый в {0}', fmtTime(ch.at));
+  if (official.busy) setHTML(status, tr('загружаю…'));
+  else if (ch) setHTML(status, ch.days.some(x => x.was) ? tr('изменён в {0}', fmtTime(ch.at)) : tr('новый в {0}', fmtTime(ch.at)));
+  else if (ready) setHTML(status, icon('check') + fmtTime(c.at));
+  else setHTML(status, '');
+  status.title = ready && !official.busy ? tr('обновлено ') + fmtTime(c.at) : '';
   const box = $('#offToday');
   if (ready) {
     const t0 = dayStart(Date.now());
     box.innerHTML =
-      (c.emergency ? tr('<div class="off-warn">⚠️ Сейчас экстренные отключения — график может не действовать.</div>') : '') +
+      (c.emergency ? `<div class="off-warn">${icon('alert')}${tr('Сейчас экстренные отключения — график может не действовать.')}</div>` : '') +
       dayLine(tr('Сегодня'), t0) + dayLine(tr('Завтра'), dayStart(t0 + 864e5 + 3 * 3600e3)) +
       (official.error ? tr('<div class="l-sub">Нет связи с источником — показан последний сохранённый график.</div>') : '') +
       tr('<div class="l-sub">Отключения из официального графика уже добавлены в ленту сверху и в напоминания.</div>');
   } else box.innerHTML = official.busy ? tr('<div class="l-sub">Загружаю график…</div>') : '';
   $('#offRefresh').disabled = official.busy || !group;
+  $('#offRefresh').classList.toggle('busy', !!official.busy);
   $('#offNotifyRow').hidden = !group;
   $('#offNotify').checked = official.cfg.notify !== false;
 }
